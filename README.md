@@ -20,7 +20,7 @@ mathematician has reviewed it yet.
 
 ## The result
 
-**Shapes.** A shape is either a single leaf $`\bullet`$ or a pair $`(A,B)`$ of shapes joined below a
+**Shapes.** A shape is either a single leaf $`\text{•}`$ or a pair $`(A,B)`$ of shapes joined below a
 common root. We write $`\lvert T\rvert`$ for the number of leaves of $`T`$.
 
 **Histories.** A *tie-permitting labeled history* of $`T`$ with $`z`$ events gives each internal node
@@ -30,7 +30,7 @@ $`V(T)`$ be the set of internal nodes of $`T`$. The number of these histories is
 
 ```math
 s_T(z)=\Bigl\lvert\bigl\{\,f:V(T)\to\{0,\dots,z-1\}\ \text{surjective}
-\ :\ f(p)<f(q)\ \text{if } p \text{ is a proper ancestor of } q\,\bigr\}\Bigr\rvert .
+\ :\ f(p) \lt f(q)\ \text{if } p \text{ is a proper ancestor of } q\,\bigr\}\Bigr\rvert .
 ```
 
 In biology, these are the possible orders of the divergence events of an evolutionary tree when
@@ -40,11 +40,15 @@ simultaneous events are allowed.
 again at a power of two:
 
 ```math
-h_1=\bullet,\qquad h_n=\bigl(h_{\tau(n)},\,h_{n-\tau(n)}\bigr)\quad(n\ge 2),
-\qquad
+h_1=\text{•},\qquad h_n=\bigl(h_{\tau(n)},\,h_{n-\tau(n)}\bigr)\quad(n\ge 2),
+```
+
+where the cut is
+
+```math
 \tau(n)=
 \begin{cases}
-1, & n<4,\\
+1, & n \lt 4,\\
 2^{\lfloor \log_2((n-1)/3)\rfloor+1}, & n\ge 4.
 \end{cases}
 ```
@@ -70,8 +74,8 @@ Identifiers are in Italian; [`lean/README.md`](lean/README.md) has a glossary.
 ## A small example
 
 With $`n=4`$ leaves there are two shapes, up to exchanging children: the caterpillar
-$`C=(((\bullet,\bullet),\bullet),\bullet)`$ and the balanced tree
-$`h_4=((\bullet,\bullet),(\bullet,\bullet))`$. Both have three internal nodes.
+$`C=(((\text{•},\text{•}),\text{•}),\text{•})`$ and the balanced tree
+$`h_4=((\text{•},\text{•}),(\text{•},\text{•}))`$. Both have three internal nodes.
 
 - In $`C`$ the three nodes lie on one path, so they need three different times: one history, with
   $`z=3`$.
@@ -106,7 +110,7 @@ binomial basis, and the recurrence of step 1 becomes a simple product:
 ```math
 O_T(x)=\sum_{z\ge 0}\binom{x}{z}\,s_T(z),
 \qquad
-O_\bullet(x)=1,
+O_\text{•}(x)=1,
 \qquad
 O_{(A,B)}(x)=\sum_{i=0}^{x-1}O_A(i)\,O_B(i).
 ```
@@ -150,20 +154,20 @@ In words: of two Harding trees, it is better to put the smaller one where fewer 
 available. For example, for $`i=1`$ and $`j=2`$ we have $`O_1(x)=1`$ and $`O_2(x)=x`$, and the
 difference is $`(m+d)-m=d`$.
 
-**5. Exchanges.** A pair of subtrees $`(A,B)`$ may be replaced by $`(A',B')`$ when both $`\Delta_1`$ and
+**5. Exchanges.** A pair of subtrees $`(A,B)`$ may be replaced by $`(X,Y)`$ when both $`\Delta_1`$ and
 $`\Delta_1+\Delta_2`$ belong to $`Q`$, where
 
 ```math
 \begin{aligned}
-\Delta_1(m,d)&=O_{A'}(m)\,O_{B'}(m+d)-O_A(m)\,O_B(m+d),\\
-\Delta_2(m,d)&=O_{B'}(m)\,O_{A'}(m+d)-O_B(m)\,O_A(m+d).
+\Delta_1(m,d)&=O_{X}(m)\,O_{Y}(m+d)-O_A(m)\,O_B(m+d),\\
+\Delta_2(m,d)&=O_{Y}(m)\,O_{X}(m+d)-O_B(m)\,O_A(m+d).
 \end{aligned}
 ```
 
 Such an exchange never decreases the number of histories,
 
 ```math
-s_{(A,B)}(z)\le s_{(A',B')}(z)\quad\text{for all } z,
+s_{(A,B)}(z)\le s_{(X,Y)}(z)\quad\text{for all } z,
 ```
 
 and it remains valid when Harding trees $`h_i`$ and $`h_j`$ with $`i\le j`$ are attached to the first
@@ -176,7 +180,7 @@ the proof:
 
 ```math
 s_{(h_i,\,h_{n-i})}(z)\le s_{h_n}(z)
-\qquad\text{for all } 1\le i<n \text{ and all } z.
+\qquad\text{for all } 1\le i \lt n \text{ and all } z.
 ```
 
 The theorem follows by induction on the shape. If $`T=(A,B)`$ with $`\lvert A\rvert=i`$ and
