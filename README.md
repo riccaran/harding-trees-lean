@@ -4,18 +4,58 @@
 
 A complete Lean 4 proof of Conjecture 14(ii) of E. H. Dickey and N. A. Rosenberg
 ([Discrete Applied Mathematics 391 (2026) 192–203](https://doi.org/10.1016/j.dam.2026.04.032),
-[arXiv:2511.16799](https://arxiv.org/abs/2511.16799)), with a paper that explains the argument.
+[arXiv:2511.16799](https://arxiv.org/abs/2511.16799)), with a [paper](paper/harding-trees.pdf) that
+explains the argument.
+
+In short: among all binary tree shapes with the same number of leaves, one explicit shape, the *Harding
+tree*, has the largest number of possible orders of its branching events, for every fixed number of
+distinct event times. The proof was found by AI systems and is checked by Lean. No independent human
+mathematician has reviewed it yet.
+
+**Contents:** [The result](#the-result) · [A small example](#a-small-example) ·
+[How the proof works](#how-the-proof-works) · [How the proof was found](#how-the-proof-was-found-use-of-ai) ·
+[What is checked and what is not](#what-is-checked-and-what-is-not) ·
+[Check it yourself](#check-it-yourself) · [Files](#files) · [Related work](#related-work) ·
+[Citation and license](#citation-and-license)
 
 ## The result
 
-Take a rooted binary tree shape with `n` leaves. A *tie-permitting labeled history* with `z` events
-assigns one of `z` event times to every internal node, so that every time is used and times strictly
-increase from the root towards the leaves. Nodes that are not ancestors of one another may share a
-time. In biology, these are the possible orders of the divergence events of an evolutionary tree when
+**Shapes.** A shape is either a single leaf $`\bullet`$ or a pair $`(A,B)`$ of shapes joined below a
+common root. We write $`\lvert T\rvert`$ for the number of leaves of $`T`$.
+
+**Histories.** A *tie-permitting labeled history* of $`T`$ with $`z`$ events gives each internal node
+one of the event times $`0,1,\dots,z-1`$, so that every time is used and times strictly increase from
+the root towards the leaves. Two nodes may share a time if neither is an ancestor of the other. Let
+$`V(T)`$ be the set of internal nodes of $`T`$. The number of these histories is
+
+```math
+s_T(z)=\Bigl\lvert\bigl\{\,f:V(T)\to\{0,\dots,z-1\}\ \text{surjective}
+\ :\ f(p)<f(q)\ \text{if } p \text{ is a proper ancestor of } q\,\bigr\}\Bigr\rvert .
+```
+
+In biology, these are the possible orders of the divergence events of an evolutionary tree when
 simultaneous events are allowed.
 
-**Theorem.** For every `n` and every `z`, no shape with `n` leaves has more histories with exactly `z`
-events than the Harding tree with `n` leaves.
+**The Harding tree.** The Harding tree $`h_n`$ with $`n`$ leaves is built by cutting $`n`$ again and
+again at a power of two:
+
+```math
+h_1=\bullet,\qquad h_n=\bigl(h_{\tau(n)},\,h_{n-\tau(n)}\bigr)\quad(n\ge 2),
+\qquad
+\tau(n)=
+\begin{cases}
+1, & n<4,\\
+2^{\lfloor \log_2((n-1)/3)\rfloor+1}, & n\ge 4.
+\end{cases}
+```
+
+For $`n\ge 2`$, the cut $`\tau(n)`$ is the only power of two in the interval $`[n/3,\,2n/3)`$.
+
+**Theorem.** For every $`n\ge 1`$, every shape $`T`$ with $`n`$ leaves and every $`z\ge 0`$,
+
+```math
+s_T(z)\le s_{h_n}(z).
+```
 
 In Lean ([`lean/Prova_completa.lean`](lean/Prova_completa.lean)):
 
@@ -27,7 +67,167 @@ theorem dr14_ii :
 `Forma` is a shape, `foglie` its number of leaves, `storie z` its number of histories with `z` events.
 Identifiers are in Italian; [`lean/README.md`](lean/README.md) has a glossary.
 
-## Status: what is checked and what is not
+## A small example
+
+With $`n=4`$ leaves there are two shapes, up to exchanging children: the caterpillar
+$`C=(((\bullet,\bullet),\bullet),\bullet)`$ and the balanced tree
+$`h_4=((\bullet,\bullet),(\bullet,\bullet))`$. Both have three internal nodes.
+
+- In $`C`$ the three nodes lie on one path, so they need three different times: one history, with
+  $`z=3`$.
+- In $`h_4`$ the two lower nodes may share a time (one history with $`z=2`$) or be ordered in two ways
+  (two histories with $`z=3`$).
+
+| Shape | $`z=2`$ | $`z=3`$ |
+|---|---|---|
+| Caterpillar $`C`$ | 0 | 1 |
+| Harding tree $`h_4`$ | 1 | 2 |
+
+The Harding tree wins, or ties, in every column. The theorem says that this happens for every $`n`$.
+
+## How the proof works
+
+The proof has six steps. The paper gives all the details.
+
+**1. A recurrence for histories.** The root always takes the first event. The other $`z`$ events are
+covered by the events used in $`A`$ and those used in $`B`$, which may overlap. Counting the possible
+overlaps gives
+
+```math
+s_{(A,B)}(z+1)=\sum_{\substack{0\le a,b\le z\\ a+b\ge z}}
+\binom{z}{a}\binom{a}{a+b-z}\,s_A(a)\,s_B(b).
+```
+
+**2. From histories to polynomials.** Let $`O_T(x)`$ count the maps from the internal nodes to
+$`\{0,\dots,x-1\}`$ that strictly increase towards the leaves, without asking that every value is used.
+This is the *strict order polynomial* of $`T`$. The numbers of histories are its coefficients in the
+binomial basis, and the recurrence of step 1 becomes a simple product:
+
+```math
+O_T(x)=\sum_{z\ge 0}\binom{x}{z}\,s_T(z),
+\qquad
+O_\bullet(x)=1,
+\qquad
+O_{(A,B)}(x)=\sum_{i=0}^{x-1}O_A(i)\,O_B(i).
+```
+
+So the theorem says that $`O_{h_n}-O_T`$ has no negative coefficient in the basis $`\binom{x}{z}`$. In
+the example above,
+
+```math
+O_C(x)=\binom{x}{3},
+\qquad
+O_{h_4}(x)=\sum_{i=0}^{x-1}i^2=\binom{x}{2}+2\binom{x}{3}.
+```
+
+**3. A stronger form of positivity.** Inequalities between coefficients are hard to carry through an
+induction. The proof uses functions of two variables and the differences
+
+```math
+DF(m,d)=F(m+1,d)-F(m,d),
+\qquad
+EF(m,d)=F(m,d+1)-F(m,d).
+```
+
+The class $`Q`$ contains the functions whose repeated differences are all non-negative:
+
+```math
+F\in Q
+\iff
+D^pE^qF(m,d)\ge 0\quad\text{for all } p,q,m,d\ge 0.
+```
+
+For polynomials this means that all coefficients in the basis $`\binom{m}{p}\binom{d}{q}`$ are
+non-negative. The class $`Q`$ is closed under sums, products and the summations that build $`O_T`$.
+
+**4. The Harding lemma.** Write $`O_n`$ for $`O_{h_n}`$. For $`1\le i\le j`$,
+
+```math
+\Bigl[(m,d)\mapsto O_i(m)\,O_j(m+d)-O_j(m)\,O_i(m+d)\Bigr]\in Q .
+```
+
+In words: of two Harding trees, it is better to put the smaller one where fewer event times are
+available. For example, for $`i=1`$ and $`j=2`$ we have $`O_1(x)=1`$ and $`O_2(x)=x`$, and the
+difference is $`(m+d)-m=d`$.
+
+**5. Exchanges.** A pair of subtrees $`(A,B)`$ may be replaced by $`(A',B')`$ when both $`\Delta_1`$ and
+$`\Delta_1+\Delta_2`$ belong to $`Q`$, where
+
+```math
+\begin{aligned}
+\Delta_1(m,d)&=O_{A'}(m)\,O_{B'}(m+d)-O_A(m)\,O_B(m+d),\\
+\Delta_2(m,d)&=O_{B'}(m)\,O_{A'}(m+d)-O_B(m)\,O_A(m+d).
+\end{aligned}
+```
+
+Such an exchange never decreases the number of histories,
+
+```math
+s_{(A,B)}(z)\le s_{(A',B')}(z)\quad\text{for all } z,
+```
+
+and it remains valid when Harding trees $`h_i`$ and $`h_j`$ with $`i\le j`$ are attached to the first
+and to the second subtree. By the Harding lemma, swapping $`(h_j,h_i)`$ into $`(h_i,h_j)`$ is such an
+exchange: this is where the induction starts.
+
+**6. From any tree to the Harding tree.** An induction on blocks between consecutive powers of two uses
+these exchanges to turn every cut into the Harding cut. The result is the *cut inequality*, the core of
+the proof:
+
+```math
+s_{(h_i,\,h_{n-i})}(z)\le s_{h_n}(z)
+\qquad\text{for all } 1\le i<n \text{ and all } z.
+```
+
+The theorem follows by induction on the shape. If $`T=(A,B)`$ with $`\lvert A\rvert=i`$ and
+$`\lvert B\rvert=n-i`$, then
+
+```math
+s_{(A,B)}(z)\;\le\; s_{(h_i,\,h_{n-i})}(z)\;\le\; s_{h_n}(z).
+```
+
+The first inequality holds because the recurrence of step 1 has only non-negative coefficients; the
+second is the cut inequality.
+
+| Step | Paper | Main Lean theorem in `Prova_completa.lean` |
+|---|---|---|
+| 1. Recurrence | Section 2 | `storie_nodo_succ` |
+| 2. Order polynomials | Section 3 | `prec_a483edb8`, `prec_488a2274` |
+| 3. The class $`Q`$ | Section 4 | `p3_lemma_4a036f2a…` |
+| 4. Harding lemma | Section 5 | `p3_lemma_fb8810f8…` |
+| 5. Exchanges | Sections 6 and 7 | `p3_lemma_b5cb1bfb…`, `p3_lemma_367e42d5…` |
+| 6. Cut inequality | Sections 8 and 9 | `p3_lemma_95f85b01…`, `dr14_tagli_v` |
+| 6. Induction on the shape | Section 10 | `dr14_riduzione_stanze`, `dr14_ii` |
+
+The names ending in `…` are shortened: search for the part shown here.
+
+## How the proof was found (use of AI)
+
+The proofs were found by AI systems, not by a human.
+
+1. **The statement.** The conjecture was written in Lean, with its definitions and without a proof.
+2. **The search.** An automated multi-agent system built by the author worked on it in several runs.
+   Language-model agents (OpenAI gpt-6-luna, and gpt-6.3-astra in the last 13 minutes of the final run)
+   propose lemmas and proofs, and a lemma is accepted only after Lean has checked it. The system found
+   the reduction of step 6 on 20 December 2026 and the cut inequality on 21 December 2026.
+3. **The size of the result.** The accepted proof of the cut inequality rests on 44 lemmas: 31 written by
+   gpt-6-luna agents and 13 by gpt-6.3-astra agents.
+4. **The recurrence.** Claude Opus 5.5 (Anthropic) wrote the Lean proof of step 1 on 21 December 2026.
+   With it, the theorem has no hypotheses left.
+5. **The paper.** It was derived from the Lean proof, and drafted and checked with AI tools. So was this
+   README.
+
+**The agents did not start from nothing.** The statements given to the agents were written by Claude and
+contained suggestions. From the first run on, those statements suggested the reduction to the cut
+inequality. From the second run on, they also split the conjecture into parts and stated, without proof,
+the product formula for $`O_{(A,B)}`$ of step 2, on which the main idea of the proof rests; the agents
+later proved in Lean the identity behind it. The statement used in the final run is at the beginning of
+[`lean/Prova_nucleo.lean`](lean/Prova_nucleo.lean).
+
+The details are in the paper, under "Declaration on the use of generative AI". The author takes full
+responsibility for the content. The multi-agent system itself is not part of this repository.
+
+## What is checked and what is not
 
 - **Formal proof: complete.** There is no `sorry`, and only the standard axioms `propext`,
   `Classical.choice` and `Quot.sound` are used. Besides the Lean kernel, the checkers `nanoda`,
@@ -40,24 +240,6 @@ Identifiers are in Italian; [`lean/README.md`](lean/README.md) has a glossary.
   conjecture says, and compile the file.
 - **Part (i) of the conjecture is not in the Lean files.** The paper deduces it in Corollary 10.3, from
   the theorem above and the classical uniqueness theorem for histories without simultaneous events.
-
-## Use of AI
-
-The proofs were found by AI systems, not by a human. The cut inequality and the reduction come from an
-automated multi-agent system built by the author: language-model agents (OpenAI gpt-6-luna and
-gpt-6.3-astra) propose lemmas and proofs, and a lemma is accepted only after Lean has checked it. The
-recurrence for histories was formalized by Claude Opus 5.5 (Anthropic).
-
-The statements given to the agents were written by Claude (Anthropic) and contained suggestions. They
-proposed the reduction to the cut inequality from the first run on. From the second run on they also
-split the conjecture into these parts and stated, without proof, the product formula for strict order
-polynomials on which the main idea of the proof rests; the agents later proved in Lean the identity
-behind it. The statement used in the final run is at the beginning of `lean/Prova_nucleo.lean`.
-
-The paper was also drafted and checked with AI tools. The details are in the paper, under
-"Declaration on the use of generative AI". The author takes full responsibility for the content.
-
-The multi-agent system itself is not part of this repository.
 
 ## Check it yourself
 
@@ -74,7 +256,7 @@ above and depends on no other axioms. The same steps run on GitHub at every chan
 
 The numerical checks need only Python 3: see [`numerical_checks/README.md`](numerical_checks/README.md).
 
-## Contents
+## Files
 
 | Folder | Content |
 |---|---|
