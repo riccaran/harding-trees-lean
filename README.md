@@ -46,6 +46,7 @@ Identifiers are in Italian; [`lean/README.md`](lean/README.md) has a glossary.
 The proofs were found by AI systems, not by a human. The cut inequality and the reduction come from an
 automated multi-agent system built by the author: language-model agents (OpenAI gpt-6-luna and
 gpt-6.3-astra) propose lemmas and proofs, and a lemma is accepted only after Lean has checked it. The
+conjecture had been split into these parts beforehand with the help of Claude (Anthropic). The
 recurrence for histories was formalized by Claude Opus 5.5 (Anthropic). The paper was also drafted
 and checked with AI tools. The details are in the paper, under "Declaration on the use of generative
 AI". The author takes full responsibility for the content.
