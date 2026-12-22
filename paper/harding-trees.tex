@@ -1,0 +1,2477 @@
+\pdfoutput=1
+\documentclass[11pt,a4paper]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[varqu,varl,scaled=0.92]{zi4}
+\usepackage{amssymb,mathtools}
+\usepackage[a4paper,hmargin=2.75cm,top=3.1cm,bottom=3cm]{geometry}
+\usepackage[final]{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs,array,tabularx}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{xcolor}
+\definecolor{linkblue}{RGB}{0,62,138}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\hypersetup{
+  pdftitle={Harding trees maximize tie-permitting labeled histories: a formally verified proof of a conjecture of Dickey and Rosenberg},
+  pdfauthor={Riccardo Carangelo},
+  pdfsubject={Mathematics - Combinatorics},
+  pdfkeywords={labeled histories, Harding tree, rooted binary trees, finite differences, binomial basis, Lean formalization}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem*{theoremA}{Theorem A}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\setlist[enumerate,1]{label=\textup{(\arabic*)},ref=\textup{(\arabic*)},leftmargin=*,itemsep=2pt}
+\setlist[itemize]{leftmargin=*,itemsep=2pt}
+\newcommand{\runin}[1]{\par\smallskip\noindent\textit{#1}\enspace\ignorespaces}
+\allowdisplaybreaks
+\makeatletter
+\DeclareRobustCommand{\qed}{\ifmmode\mathqed\else
+  \leavevmode\unskip\penalty\@M\hbox{}\nobreak\hfill\quad\hbox{\qedsymbol}\fi}
+\makeatother
+\emergencystretch=3em
+
+\lstdefinelanguage{Lean}{
+  morekeywords={inductive,def,theorem,deriving,if,then,else,termination_by,decreasing_by,have,exact,by},
+  sensitive=true, morecomment=[l]{--}}
+\lstset{language=Lean, basicstyle=\ttfamily\footnotesize, keywordstyle=\bfseries,
+  columns=fullflexible, keepspaces=true, escapeinside={(*@}{@*)}, showstringspaces=false,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{$\hookrightarrow$\space},
+  frame=leftline, framerule=0.6pt, rulecolor=\color{black!30},
+  xleftmargin=1.6em, framexleftmargin=0.8em, aboveskip=0pt, belowskip=0pt}
+
+\title[Harding trees maximize tie-permitting labeled histories]{Harding trees maximize tie-permitting labeled histories: a formally verified proof of a conjecture of Dickey and Rosenberg}
+\author{Riccardo Carangelo}
+\address{Independent researcher}
+\email{riccaran@gmail.com}
+\date{December 22, 2026}
+\subjclass[2020]{Primary 05C05; Secondary 05A15, 92D15, 68V20}
+\keywords{Labeled histories, Harding tree, rooted binary trees, finite differences, binomial basis, Lean formalization}
+
+\begin{document}
+
+\begin{abstract}
+We prove Conjecture~14(ii) of Dickey and Rosenberg, in a slightly more general form: for every $n\ge1$, every rooted binary shape $T$ with $n$ leaves, and every number $z$ of events, the number $s_T(z)$ of tie-permitting labeled histories with exactly $z$ events is at most $s_{h_n}(z)$, where $h_n$ is the Harding tree. A tie-permitting labeled history is a surjective labeling of the internal nodes by $z$ event times, strictly increasing along root-to-leaf paths, with incomparable internal nodes allowed to have the same label. The proof passes through the strict order polynomial $O_T$, whose coefficients in the binomial basis are the numbers $s_T(z)$. We use the class $Q$ of two-variable functions with non-negative mixed forward differences, prove a totally monotone Harding lemma for $O_{h_n}$, define an exchange relation stable under adding Harding subtrees, and finish by a dyadic induction governed by the Harding cut. Together with the uniqueness in the classical theorem of Harding and of Hammersley and Grimmett, this also gives part~(i): up to exchanging children, $h_n$ is the unique shape with $n$ leaves that maximizes the total number of tie-permitting labeled histories. The whole proof of part~(ii), including the recurrence for histories, is verified in Lean~4 with Mathlib. The formal proof was obtained with AI systems, mostly by an automated system of language-model agents, and this human-readable proof was derived from it; it has not yet been checked by an independent human mathematician.
+\end{abstract}
+
+\maketitle
+
+\section*{Introduction}
+
+A rooted binary shape is a rooted tree in which every internal node has two children, and leaves are unlabeled. A labeled history of such a shape is a way of ordering the internal nodes compatibly with ancestry: ancestors must occur before descendants. Harding~\cite{Har71} and Hammersley and Grimmett~\cite{HG74} identified, for each number $n$ of leaves, the shape with the largest number of labeled histories. This shape is now often called the Harding--Hammersley--Grimmett tree, or simply the Harding tree; we denote it by $h_n$.
+
+Dickey and Rosenberg~\cite{DR26} extended the problem by allowing simultaneous events and also multifurcations. In the bifurcating case with simultaneous events, a history with exactly $z$ events is a surjective labeling of the internal nodes by the event set $\{0,\dots,z-\nobreak 1\}$, strictly increasing along each root-to-leaf path, while incomparable internal nodes may share an event. Dickey and Rosenberg reduce the multifurcating problem with simultaneous events to the bifurcating one (the formalization~\cite{DM25} notes one exception: for $n=3$, when nodes with three children are allowed, the star with three leaves also attains the maximum), and state Conjecture~14. Its part~(i) says that, among bifurcating shapes with $n$ leaves, $h_n$ is the unique one, up to exchanging children, that maximizes the total number of tie-permitting labeled histories. Its part~(ii) says that, for $n\ge2$ and every number $z$ of events with $\lceil\log_2 n\rceil\le z\le n-1$, $h_n$ maximizes the number of such histories with exactly $z$ events; here the maximizer need not be unique, and~\cite{DR26} shows that it is not unique for $(n,z)=(13,4)$ and, more generally, for $(n,z)=(2^k-\nobreak 3,k)$ with $k\ge4$. The conjecture is also presented in~\cite{DR26b}. Dickey and Rosenberg checked the conjecture by computer for $2\le n\le21$~\cite{DR26}; we also used exact integer arithmetic for the numerical checks listed in Section~\ref{s:11}, including a separate check of the cut inequality up to $n=250$. The Lean formalization of~\cite{DR26} in the Google DeepMind repository formal-papers-2025 states Conjecture~14 as an open hypothesis, proves the recurrence used below in its own framework, and formalizes that part~(ii) implies part~(i)~\cite{DM25}.
+
+\begin{theoremA}[Theorem~\ref{r:10.2}]\phantomsection\label{thmA}
+For every $n\ge1$, every rooted binary shape $T$ with $n$ leaves, and every $z\ge0$, $s_T(z)\le s_{h_n}(z)$, where $s_T(z)$ is the number of tie-permitting labeled histories of $T$ with exactly $z$ events.
+\end{theoremA}
+
+Part (ii) of Conjecture~14 is the case $\lceil\log_2 n\rceil\le z\le n-1$ of Theorem~\hyperref[thmA]{A}; for the other values of $z$ both sides vanish, since a shape with $n$ leaves has $n-1$ internal nodes and a root-to-leaf path through at least $\lceil\log_2 n\rceil$ of them. For $z=n-1$ no simultaneous events occur, and Theorem~\hyperref[thmA]{A} recovers the theorem of Harding and of Hammersley and Grimmett. Part (i), including uniqueness, follows from Theorem~\hyperref[thmA]{A} and the uniqueness in that classical theorem (Corollary~\ref{r:10.3}). The same implication is formalized in~\cite{DM25}, in a framework separate from ours.
+
+After the proof was complete, we learned of a preprint by He~\cite{He26}, deposited on Zenodo on 4 December 2026. The record was later removed from that repository, and we could read only its summary. The summary announces a proof of part~(i) of Conjecture~14, including uniqueness, and of its analogue for trees in which every internal node has exactly $r$ children. In our notation, for $r=2$, its method is to compare $O_T(j)\le O_{h_n}(j)$ for every number $j$ of available labels, where $O_T$ is the strict order polynomial introduced below. It states that the question for a fixed number of events, which for $r=2$ is part~(ii), remains undecided. Theorem~\hyperref[thmA]{A} settles part~(ii); it also implies the comparison $O_T(j)\le O_{h_n}(j)$, because the numbers $s_T(z)$ are the coefficients of $O_T$ in the binomial basis. Our proof was obtained without knowledge of~\cite{He26}.
+
+\subsection*{Status of verification}
+The complete proof of Theorem~\hyperref[thmA]{A} is formalized in Lean~4~\cite{Lean4} with Mathlib~\cite{Mathlib}. The file \texttt{Prova\_\allowbreak{}completa.lean} contains the definitions of shapes, leaves, internal nodes, histories, the cut and the Harding tree, reproduced in Section~\ref{s:11}, and the final theorem \texttt{dr14\_\allowbreak{}ii}, whose statement is Theorem~\hyperref[thmA]{A}; in between, it contains the auxiliary definitions of fusion and covering pairs, the cut inequality, the reduction and the recurrence for histories. With Lean~4.36.0 and Mathlib commit \texttt{fc4f59e5\allowbreak{}77feb1a4\allowbreak{}956671bc\allowbreak{}04ac18aa\allowbreak{}af8cd842} the file compiles without errors, and \texttt{\#print axioms dr14\_\allowbreak{}ii} reports only the standard axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}. On 22 December 2026 the compiled proof of \texttt{dr14\_\allowbreak{}ii}, exported together with all the declarations it depends on, was also accepted by three other proof checkers distributed with Lean~4.36.0: \texttt{nanoda}, \texttt{con-leche} and \texttt{con-ron}, the last being a port of \texttt{con-leche}. As a check that the definitions mean what is intended, the values of \texttt{storie} computed by Lean itself for the Harding trees with $n\le8$ coincide with Table~3 of~\cite{DR26} (Section~\ref{s:11}). Corollary~\ref{r:10.3}, which deduces part~(i), is not part of our Lean development; its deduction from part~(ii) is formalized in~\cite{DM25}. The human-readable proof in this paper was derived from the formal proof and checked against it with the help of AI tools, but it has not yet been checked by an independent human mathematician. The formal proof is therefore the primary certificate of correctness. Granting the soundness of the Lean kernel, a reader who wants to rely on it needs to check that the Lean definitions reproduced in Section~\ref{s:11} mean what Definitions~\ref{r:1.1}--\ref{r:1.3} say, that the final theorem states Theorem~\hyperref[thmA]{A}, and that the file compiles as described. This paper is offered so that the argument can also be read, checked and reused by humans.
+
+The main idea is to replace histories by order polynomials. The numbers $s_T(z)$ are the coefficients, in the binomial basis $\binom{x}{z}$, of the strict order polynomial $O_T(x)$, which counts strictly increasing labelings of the internal nodes by values in $\{0,\dots,x-\nobreak 1\}$, not necessarily surjective. Thus the conjecture says that $O_{h_n}-O_T$ has non-negative binomial coefficients. We prove a stronger two-variable statement. Let $Q$ be the class of functions whose mixed forward differences are all non-negative; for polynomials this is equivalent to non-negativity of all coefficients in the basis $\binom{m}{p}\binom{d}{q}$. The class $Q$ is closed under the operations that build the polynomials $O_T$. The key Harding lemma says that, for Harding trees and $a\le b$, $O_a(m)O_b(m+\nobreak d)-O_b(m)O_a(m+\nobreak d)\in Q$. In this strong sense, along a path it is better to put the smaller subtree lower, where fewer events are available. We use this to define an exchange relation between pairs of subtrees. The relation is stable under adding Harding subtrees. A dyadic induction, based on the fact that the Harding cut $\tau(n)$ is, for $n\ge2$, the unique power of two in $[n/3,2n/3)$, transforms arbitrary cuts into Harding cuts through exchanges that do not decrease any coefficient $s(z)$.
+
+The paper is organized as follows. Section~\ref{s:1} defines shapes, histories, the Harding cut, and the Harding tree. Section~\ref{s:2} proves the recurrence for histories through the fusion operation. Section~\ref{s:3} relates fusion to the binomial transform and identifies $O_T$ with the binomial transform of the history profile. Section~\ref{s:4} defines the class $Q$ and proves its closure properties. Section~\ref{s:5} proves the arithmetic facts about the Harding cut and the totally monotone Harding lemma. Section~\ref{s:6} introduces the exchange relation $R$ and proves its stability and consequences. Section~\ref{s:7} transfers $R$ to a relation between history profiles. Section~\ref{s:8} proves the abstract dyadic induction. Section~\ref{s:9} instantiates it to obtain the cut inequality. Section~\ref{s:10} deduces the conjecture from the cut inequality and derives part~(i). Section~\ref{s:11} records the formal verification and numerical checks, and the paper ends with a declaration on the use of generative AI.
+
+\section{Shapes, histories and the Harding tree}\label{s:1}
+
+\begin{definition}[Shapes and leaves]\label{r:1.1}
+
+A rooted binary shape is defined recursively as follows:
+
+\begin{itemize}
+\item a leaf $\bullet$ is a shape;
+\item if $A,B$ are shapes, then $(A,B)$ is the shape obtained by putting $A$ and $B$ below a common root.
+\end{itemize}
+
+The children are ordered, although the counts used below are symmetric under exchanging them. The number of leaves is $|\bullet|=1$, $|(A,B)|=|A|+|B|$. The internal nodes are ordered by ancestry: the root is an ancestor of every other internal node, and the order continues along paths toward the leaves.
+
+\end{definition}
+
+\begin{definition}[Histories and the profile $s_T$]\label{r:1.2}
+
+A tie-permitting labeled history of a shape $T$ with exactly $z$ events is a surjective map from the internal nodes of $T$ to $\{0,\dots,z-\nobreak 1\}$ which is strictly increasing along every root-to-leaf path. Incomparable internal nodes may have the same event.
+
+We write $s_T(z)$ for the number of such histories. For the leaf there are no internal nodes, so
+\[
+s_\bullet(z)=
+\begin{cases}
+1,& z=0,\\
+0,& z>0.
+\end{cases}
+\]
+If $T=(A,B)$, then $T$ has at least its root as an internal node, hence there is no surjective history with $0$ events: $s_{(A,B)}(0)=0$. In the proof we also use an abstract function $s$ on shapes, required only to satisfy these two properties and the recurrence of Proposition~\ref{r:2.3}.
+
+\end{definition}
+
+\begin{definition}[The cut $\tau$ and the Harding tree]\label{r:1.3}
+
+The Harding cut is
+\[
+\tau(n)=
+\begin{cases}
+1,& n<4,\\
+2^{\lfloor \log_2((n-1)/3)\rfloor+1},& n\ge4.
+\end{cases}
+\]
+Equivalently, in the formalization it is written using the integer logarithm and integer division as
+\[
+\tau(n)=
+\begin{cases}
+1,& n<4,\\
+2^{\operatorname{Nat.log}_2((n-1)/3)+1},& n\ge4.
+\end{cases}
+\]
+The Harding tree is defined recursively by
+\[
+h_n=
+\begin{cases}
+\bullet,& n\le1,\\
+(h_{\tau(n)},h_{n-\tau(n)}),& n\ge2.
+\end{cases}
+\]
+
+\end{definition}
+
+Figure~\ref{fig:histories} shows two histories of a shape with five leaves, and Figure~\ref{fig:harding} shows the Harding trees $h_n$ for $1\le n\le 8$.
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[int/.style={circle,draw,fill=white,inner sep=0pt,minimum size=5mm,font=\small},leaf/.style={circle,fill=black,inner sep=0pt,minimum size=1.5mm}]
+\draw[semithick] (0.375,-0.850) -- (0.000,-1.700);
+\draw[semithick] (0.375,-0.850) -- (0.750,-1.700);
+\draw[semithick] (2.625,-1.700) -- (2.250,-2.550);
+\draw[semithick] (2.625,-1.700) -- (3.000,-2.550);
+\draw[semithick] (2.062,-0.850) -- (1.500,-1.700);
+\draw[semithick] (2.062,-0.850) -- (2.625,-1.700);
+\draw[semithick] (1.219,0.000) -- (0.375,-0.850);
+\draw[semithick] (1.219,0.000) -- (2.062,-0.850);
+\node[leaf] at (0.000,-1.700) {};
+\node[leaf] at (0.750,-1.700) {};
+\node[int] at (0.375,-0.850) {$2$};
+\node[leaf] at (1.500,-1.700) {};
+\node[leaf] at (2.250,-2.550) {};
+\node[leaf] at (3.000,-2.550) {};
+\node[int] at (2.625,-1.700) {$3$};
+\node[int] at (2.062,-0.850) {$1$};
+\node[int] at (1.219,0.000) {$0$};
+\node[font=\small] at (1.500,-3.150) {(a) $z=4$};
+\end{tikzpicture}\hspace{2.2cm}\begin{tikzpicture}[int/.style={circle,draw,fill=white,inner sep=0pt,minimum size=5mm,font=\small},leaf/.style={circle,fill=black,inner sep=0pt,minimum size=1.5mm}]
+\draw[semithick] (0.375,-0.850) -- (0.000,-1.700);
+\draw[semithick] (0.375,-0.850) -- (0.750,-1.700);
+\draw[semithick] (2.625,-1.700) -- (2.250,-2.550);
+\draw[semithick] (2.625,-1.700) -- (3.000,-2.550);
+\draw[semithick] (2.062,-0.850) -- (1.500,-1.700);
+\draw[semithick] (2.062,-0.850) -- (2.625,-1.700);
+\draw[semithick] (1.219,0.000) -- (0.375,-0.850);
+\draw[semithick] (1.219,0.000) -- (2.062,-0.850);
+\node[leaf] at (0.000,-1.700) {};
+\node[leaf] at (0.750,-1.700) {};
+\node[int] at (0.375,-0.850) {$1$};
+\node[leaf] at (1.500,-1.700) {};
+\node[leaf] at (2.250,-2.550) {};
+\node[leaf] at (3.000,-2.550) {};
+\node[int] at (2.625,-1.700) {$2$};
+\node[int] at (2.062,-0.850) {$1$};
+\node[int] at (1.219,0.000) {$0$};
+\node[font=\small] at (1.500,-3.150) {(b) $z=3$};
+\end{tikzpicture}
+\caption{Two histories of the shape $T=((\bullet,\bullet),(\bullet,(\bullet,\bullet)))$, which is the Harding tree $h_5$ of Definition~\ref{r:1.3}. Each internal node carries its event, and events increase strictly along every root-to-leaf path. (a)~A history with $z=4$ events: all events are distinct, so this is a labeled history in the classical sense. (b)~A tie-permitting history with $z=3$ events: the two children of the root are incomparable and share the event~$1$. In total $s_T(3)=2$ and $s_T(4)=3$.}
+\label{fig:histories}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[int/.style={circle,fill=black,inner sep=0pt,minimum size=1.6mm},leaf/.style={circle,draw,fill=white,inner sep=0pt,minimum size=1.6mm}]
+\node[leaf] at (0.000,0.000) {};
+\node at (0.000,-1.760) {$h_{1}$};
+\draw (0.950,0.000) -- (0.800,-0.420);
+\draw (0.950,0.000) -- (1.100,-0.420);
+\node[leaf] at (0.800,-0.420) {};
+\node[leaf] at (1.100,-0.420) {};
+\node[int] at (0.950,0.000) {};
+\node at (0.950,-1.760) {$h_{2}$};
+\draw (2.350,-0.420) -- (2.200,-0.840);
+\draw (2.350,-0.420) -- (2.500,-0.840);
+\draw (2.125,0.000) -- (1.900,-0.420);
+\draw (2.125,0.000) -- (2.350,-0.420);
+\node[leaf] at (1.900,-0.420) {};
+\node[leaf] at (2.200,-0.840) {};
+\node[leaf] at (2.500,-0.840) {};
+\node[int] at (2.350,-0.420) {};
+\node[int] at (2.125,0.000) {};
+\node at (2.200,-1.760) {$h_{3}$};
+\draw (3.450,-0.420) -- (3.300,-0.840);
+\draw (3.450,-0.420) -- (3.600,-0.840);
+\draw (4.050,-0.420) -- (3.900,-0.840);
+\draw (4.050,-0.420) -- (4.200,-0.840);
+\draw (3.750,0.000) -- (3.450,-0.420);
+\draw (3.750,0.000) -- (4.050,-0.420);
+\node[leaf] at (3.300,-0.840) {};
+\node[leaf] at (3.600,-0.840) {};
+\node[int] at (3.450,-0.420) {};
+\node[leaf] at (3.900,-0.840) {};
+\node[leaf] at (4.200,-0.840) {};
+\node[int] at (4.050,-0.420) {};
+\node[int] at (3.750,0.000) {};
+\node at (3.750,-1.760) {$h_{4}$};
+\draw (5.150,-0.420) -- (5.000,-0.840);
+\draw (5.150,-0.420) -- (5.300,-0.840);
+\draw (6.050,-0.840) -- (5.900,-1.260);
+\draw (6.050,-0.840) -- (6.200,-1.260);
+\draw (5.825,-0.420) -- (5.600,-0.840);
+\draw (5.825,-0.420) -- (6.050,-0.840);
+\draw (5.487,0.000) -- (5.150,-0.420);
+\draw (5.487,0.000) -- (5.825,-0.420);
+\node[leaf] at (5.000,-0.840) {};
+\node[leaf] at (5.300,-0.840) {};
+\node[int] at (5.150,-0.420) {};
+\node[leaf] at (5.600,-0.840) {};
+\node[leaf] at (5.900,-1.260) {};
+\node[leaf] at (6.200,-1.260) {};
+\node[int] at (6.050,-0.840) {};
+\node[int] at (5.825,-0.420) {};
+\node[int] at (5.487,0.000) {};
+\node at (5.600,-1.760) {$h_{5}$};
+\draw (7.150,-0.420) -- (7.000,-0.840);
+\draw (7.150,-0.420) -- (7.300,-0.840);
+\draw (7.750,-0.840) -- (7.600,-1.260);
+\draw (7.750,-0.840) -- (7.900,-1.260);
+\draw (8.350,-0.840) -- (8.200,-1.260);
+\draw (8.350,-0.840) -- (8.500,-1.260);
+\draw (8.050,-0.420) -- (7.750,-0.840);
+\draw (8.050,-0.420) -- (8.350,-0.840);
+\draw (7.600,0.000) -- (7.150,-0.420);
+\draw (7.600,0.000) -- (8.050,-0.420);
+\node[leaf] at (7.000,-0.840) {};
+\node[leaf] at (7.300,-0.840) {};
+\node[int] at (7.150,-0.420) {};
+\node[leaf] at (7.600,-1.260) {};
+\node[leaf] at (7.900,-1.260) {};
+\node[int] at (7.750,-0.840) {};
+\node[leaf] at (8.200,-1.260) {};
+\node[leaf] at (8.500,-1.260) {};
+\node[int] at (8.350,-0.840) {};
+\node[int] at (8.050,-0.420) {};
+\node[int] at (7.600,0.000) {};
+\node at (7.750,-1.760) {$h_{6}$};
+\draw (9.450,-0.840) -- (9.300,-1.260);
+\draw (9.450,-0.840) -- (9.600,-1.260);
+\draw (10.050,-0.840) -- (9.900,-1.260);
+\draw (10.050,-0.840) -- (10.200,-1.260);
+\draw (9.750,-0.420) -- (9.450,-0.840);
+\draw (9.750,-0.420) -- (10.050,-0.840);
+\draw (10.950,-0.840) -- (10.800,-1.260);
+\draw (10.950,-0.840) -- (11.100,-1.260);
+\draw (10.725,-0.420) -- (10.500,-0.840);
+\draw (10.725,-0.420) -- (10.950,-0.840);
+\draw (10.238,0.000) -- (9.750,-0.420);
+\draw (10.238,0.000) -- (10.725,-0.420);
+\node[leaf] at (9.300,-1.260) {};
+\node[leaf] at (9.600,-1.260) {};
+\node[int] at (9.450,-0.840) {};
+\node[leaf] at (9.900,-1.260) {};
+\node[leaf] at (10.200,-1.260) {};
+\node[int] at (10.050,-0.840) {};
+\node[int] at (9.750,-0.420) {};
+\node[leaf] at (10.500,-0.840) {};
+\node[leaf] at (10.800,-1.260) {};
+\node[leaf] at (11.100,-1.260) {};
+\node[int] at (10.950,-0.840) {};
+\node[int] at (10.725,-0.420) {};
+\node[int] at (10.238,0.000) {};
+\node at (10.200,-1.760) {$h_{7}$};
+\draw (12.050,-0.840) -- (11.900,-1.260);
+\draw (12.050,-0.840) -- (12.200,-1.260);
+\draw (12.650,-0.840) -- (12.500,-1.260);
+\draw (12.650,-0.840) -- (12.800,-1.260);
+\draw (12.350,-0.420) -- (12.050,-0.840);
+\draw (12.350,-0.420) -- (12.650,-0.840);
+\draw (13.250,-0.840) -- (13.100,-1.260);
+\draw (13.250,-0.840) -- (13.400,-1.260);
+\draw (13.850,-0.840) -- (13.700,-1.260);
+\draw (13.850,-0.840) -- (14.000,-1.260);
+\draw (13.550,-0.420) -- (13.250,-0.840);
+\draw (13.550,-0.420) -- (13.850,-0.840);
+\draw (12.950,0.000) -- (12.350,-0.420);
+\draw (12.950,0.000) -- (13.550,-0.420);
+\node[leaf] at (11.900,-1.260) {};
+\node[leaf] at (12.200,-1.260) {};
+\node[int] at (12.050,-0.840) {};
+\node[leaf] at (12.500,-1.260) {};
+\node[leaf] at (12.800,-1.260) {};
+\node[int] at (12.650,-0.840) {};
+\node[int] at (12.350,-0.420) {};
+\node[leaf] at (13.100,-1.260) {};
+\node[leaf] at (13.400,-1.260) {};
+\node[int] at (13.250,-0.840) {};
+\node[leaf] at (13.700,-1.260) {};
+\node[leaf] at (14.000,-1.260) {};
+\node[int] at (13.850,-0.840) {};
+\node[int] at (13.550,-0.420) {};
+\node[int] at (12.950,0.000) {};
+\node at (12.950,-1.760) {$h_{8}$};
+\end{tikzpicture}
+\caption{The Harding trees $h_n$ for $1\le n\le 8$. Internal nodes are black and leaves are white; the left child of the root of $h_n$ is $h_{\tau(n)}$ and the right child is $h_{n-\tau(n)}$.}
+\label{fig:harding}
+\end{figure}
+
+\begin{lemma}[Elementary properties of $\tau$ and $h_n$]\label{r:1.4}
+
+For every $n$, $1\le \tau(n)$. If $n\ge2$, then $\tau(n)<n$. Consequently the recursive definition of $h_n$ terminates. Moreover, for every $n\ge1$, $|h_n|=n$.
+
+\end{lemma}
+
+\begin{proof}
+
+Positivity is immediate from the definition: for $n<4$ one has $\tau(n)=1$, while for $n\ge4$ the value is a power of $2$.
+
+For $\tau(n)<n$, the cases $n=2,3$ give $\tau(n)=1<n$. If $n\ge4$, put
+\[
+q=\left\lfloor \frac{n-1}{3}\right\rfloor.
+\]
+Then $q>0$ and $2^{\lfloor\log_2 q\rfloor}\le q$. Therefore
+\[
+\tau(n)=2^{\lfloor\log_2 q\rfloor+1}
+\le 2q
+\le \frac{2(n-1)}{3}
+<n.
+\]
+Thus, for $n\ge2$, the recursive arguments $\tau(n)$ and $n-\tau(n)$ are both positive and strictly smaller than $n$.
+
+Finally, $|h_n|=n$ follows by strong induction on $n$. If $n\le1$ and $n\ge1$, then $n=1$, $h_1=\bullet$, and $|h_1|=1$. If $n\ge2$, then $|h_n|=|h_{\tau(n)}|+|h_{n-\tau(n)}|$. By induction the two terms are $\tau(n)$ and $n-\tau(n)$, so $|h_n|=n$.
+\end{proof}
+
+\section{The recurrence}\label{s:2}
+
+\begin{definition}[Fusion]\label{r:2.1}
+
+For two sequences $f,g:\mathbb N\to\mathbb N$ define
+\[
+\operatorname{fus}(f,g)(k)
+=
+\sum_{a=0}^{k}\sum_{b=0}^{k}
+\mathbf 1_{k\le a+b}\,
+f(a)g(b)
+\binom{k}{a}
+\binom{a}{a+b-k}.
+\]
+
+\end{definition}
+
+\begin{lemma}[Pairs of subsets covering a set]\label{r:2.2}
+
+Let $X$ be a set with $k$ elements. Fix $a,b$ with $0\le a,b\le k$. The number of pairs $(S,T)$ such that $S,T\subseteq X$, $|S|=a$, $|T|=b$, $S\cup T=X$ is
+\[
+\begin{cases}
+\binom{k}{a}\binom{a}{a+b-k},& k\le a+b,\\
+0,& k>a+b.
+\end{cases}
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+If $k>a+b$, then $|S\cup T|\le |S|+|T|=a+b<k$, so no pair covers $X$.
+
+Assume $k\le a+b$. Choose $S$ first, in $\binom{k}{a}$ ways. Then $T$ must contain $X\setminus S$, which has size $k-a$. To have size $b$, it must also contain $b-(k-\nobreak a)=a+b-k$ elements of $S$. These are chosen in $\binom{a}{a+b-k}$ ways. Equivalently, $T$ is reconstructed from a subset $W\subseteq S$ of size $a+b-k$ by $T=(X\setminus\nobreak  S)\cup W$. This gives the stated count.
+\end{proof}
+
+\begin{proposition}[Recurrence for a binary node]\label{r:2.3}
+
+For every shape $(A,B)$, $s_{(A,B)}(0)=0$, and for every $z\ge0$, $s_{(A,B)}(z+\nobreak 1)=\operatorname{fus}(s_A,s_B)(z)$.
+
+\end{proposition}
+
+\begin{proof}
+
+The value at $0$ was already observed: $(A,B)$ has an internal root, so no map to the empty set of events is surjective.
+
+Consider a history of $(A,B)$ with $z+1$ events, namely with event set $\{0,\dots,z\}$. The root is an ancestor of every other internal node, and labels strictly increase along paths, so the root label is smaller than every label used in the two subtrees. By global surjectivity, event $0$ must be used; hence the root has label $0$.
+
+The remaining available events are $\{1,\dots,z\}$. Let $S$ be the set of events used in $A$, let $T$ be the set of events used in $B$, and put $|S|=a$, $|T|=b$. Global surjectivity is equivalent to $S\cup T=\{1,\dots,z\}$. A total history therefore gives:
+
+\begin{enumerate}
+\item subsets $S,T\subseteq\{1,\dots,z\}$;
+\item a surjective history of $A$ with $a$ events, obtained by renumbering the elements of $S$ increasingly as $0,\dots,a-1$;
+\item a surjective history of $B$ with $b$ events, obtained similarly from $T$.
+\end{enumerate}
+
+The increasing renumbering preserves all strict inequalities along paths. Conversely, given such $S,T$ and histories of $A$ and $B$ with $a$ and $b$ events, put the root at event $0$, send the event $r$ of the history of $A$ to the $(r+\nobreak 1)$-st element of $S$ in increasing order, and do the same for $B$ and $T$. The condition $S\cup T=\{1,\dots,z\}$ gives global surjectivity. These constructions are inverse.
+
+Thus, for fixed $a,b$, the number of contributions is $s_A(a)s_B(b)$ times the number of pairs $S,T$ with the given cardinalities and full union. By Lemma~\ref{r:2.2} this number is
+\[
+\mathbf 1_{z\le a+b}
+\binom{z}{a}
+\binom{a}{a+b-z}.
+\]
+Summing over $0\le a,b\le z$ gives
+\[
+s_{(A,B)}(z+1)
+=
+\sum_{a=0}^{z}\sum_{b=0}^{z}
+\mathbf 1_{z\le a+b}\,
+s_A(a)s_B(b)
+\binom{z}{a}
+\binom{a}{a+b-z},
+\]
+which is $\operatorname{fus}(s_A,s_B)(z)$. This recurrence is the binary case of Proposition~11 of~\cite{DR26}, and it is formalized in our Lean development as \texttt{storie\_\allowbreak{}nodo\_\allowbreak{}succ} (Section~\ref{s:11}).
+\end{proof}
+
+\begin{lemma}[Monotonicity and commutativity of fusion]\label{r:2.4}
+
+Fusion is monotone in both arguments: if
+\[
+f(a)\le f'(a)\quad\forall a,
+\qquad
+g(b)\le g'(b)\quad\forall b,
+\]
+then
+\[
+\operatorname{fus}(f,g)(z)\le \operatorname{fus}(f',g')(z)
+\qquad
+\forall z.
+\]
+Moreover fusion is commutative:
+\[
+\operatorname{fus}(f,g)(z)=\operatorname{fus}(g,f)(z)
+\qquad
+\forall z.
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+Monotonicity follows immediately from Definition~\ref{r:2.1}, since all coefficients
+\[
+\mathbf 1_{z\le a+b}
+\binom{z}{a}
+\binom{a}{a+b-z}
+\]
+are non-negative integers.
+
+For commutativity it is enough to show that the coefficient is symmetric in $a,b$. If $a,b\le z$ and $z\le a+b$, put $c=a+b-z$. Then
+\[
+\binom{z}{a}\binom{a}{c}
+=
+\binom{z}{b}\binom{b}{c}.
+\]
+Both sides count pairs $(S,T)$ of subsets of a set $X$ with $|X|=z$ such that $|S|=a$, $|T|=b$, $S\cup T=X$, equivalently with $|S\cap T|=c$; exchanging $S$ and $T$ exchanges $a$ and $b$. The same identity follows from
+\[
+\binom{z}{a}\binom{a}{c}
+=
+\frac{z!}{c!(z-a)!(z-b)!}
+=
+\binom{z}{b}\binom{b}{c}.
+\]
+Substitution term by term in the double sum proves commutativity.
+\end{proof}
+
+\section{The binomial transform}\label{s:3}
+
+For a function $f:\mathbb N\to\mathbb N$ define its binomial transform by $\beta f(m)=\sum_{z=0}^{m}\binom{m}{z}f(z)$. For a shape $T$ define $O_T$ recursively by $O_\bullet(x)=1$, and $O_{(A,B)}(x)=\sum_{i<x}O_A(i)O_B(i)$. We often regard $O_T$ as integer-valued, since finite differences are taken in $\mathbb Z$.
+
+\begin{lemma}[Binomial transform of fusion]\label{r:3.1}
+
+For every $f,g:\mathbb N\to\mathbb N$ and every $m$,
+\[
+\beta(\operatorname{fus}(f,g))(m)=\beta f(m)\,\beta g(m).
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+The key identity is
+\[
+\sum_{k}
+\mathbf 1_{k\le a+b}
+\binom{m}{k}
+\binom{k}{a}
+\binom{a}{a+b-k}
+=
+\binom{m}{a}\binom{m}{b}.
+\]
+It counts pairs $(S,T)$ of subsets of $\{1,\dots,m\}$ with $|S|=a$, $|T|=b$ according to $K=S\cup T$, where $|K|=k$. For fixed $k$, choose $K$ in $\binom{m}{k}$ ways, and then choose inside $K$ a pair covering $K$; by Lemma~\ref{r:2.2} there are $\binom{k}{a}\binom{a}{a+b-k}$ such pairs. The total number of pairs $(S,T)$ is plainly $\binom{m}{a}\binom{m}{b}$.
+
+Now expand:
+\[
+\begin{aligned}
+\beta(\operatorname{fus}(f,g))(m)
+&=
+\sum_{k=0}^{m}\binom{m}{k}\operatorname{fus}(f,g)(k)\\
+&=
+\sum_{k=0}^{m}\binom{m}{k}
+\sum_{a,b}
+\mathbf 1_{k\le a+b}
+f(a)g(b)
+\binom{k}{a}
+\binom{a}{a+b-k}\\
+&=
+\sum_{a,b}
+f(a)g(b)
+\sum_{k=0}^{m}
+\mathbf 1_{k\le a+b}
+\binom{m}{k}
+\binom{k}{a}
+\binom{a}{a+b-k}\\
+&=
+\sum_{a,b}
+\binom{m}{a}\binom{m}{b}f(a)g(b).
+\end{aligned}
+\]
+The sums are finite; terms with $a>k$ or $b>k$ vanish. The last expression factors as
+\[
+\left(\sum_a\binom{m}{a}f(a)\right)
+\left(\sum_b\binom{m}{b}g(b)\right)
+=
+\beta f(m)\,\beta g(m).
+\qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Identification of $O_T$ with the binomial transform]\label{r:3.2}
+
+Let $s$ be a function assigning to each shape $T$ a profile $s_T:\mathbb N\to\mathbb N$, satisfying:
+
+\begin{enumerate}
+\item for the leaf,
+\[
+s_\bullet(z)=
+\begin{cases}
+1,& z=0,\\
+0,& z>0;
+\end{cases}
+\]
+\item for a node, $s_{(A,B)}(0)=0$;
+\item the recurrence $s_{(A,B)}(z+\nobreak 1)=\operatorname{fus}(s_A,s_B)(z)$.
+\end{enumerate}
+
+Then, for every shape $T$, $O_T=\beta s_T$.
+
+\end{lemma}
+
+\begin{proof}
+
+We argue by induction on $T$. If $T=\bullet$, then
+\[
+\beta s_\bullet(m)=\binom{m}{0}=1=O_\bullet(m).
+\]
+Let $T=(A,B)$. By induction,
+\[
+O_A(i)=\beta s_A(i),
+\qquad
+O_B(i)=\beta s_B(i).
+\]
+Thus
+\[
+\begin{aligned}
+O_{(A,B)}(m)
+&=
+\sum_{i<m}O_A(i)O_B(i)\\
+&=
+\sum_{i<m}\beta s_A(i)\,\beta s_B(i)\\
+&=
+\sum_{i<m}\beta(\operatorname{fus}(s_A,s_B))(i)
+\end{aligned}
+\]
+by Lemma~\ref{r:3.1}. Expanding and interchanging finite sums,
+\[
+\begin{aligned}
+O_{(A,B)}(m)
+&=
+\sum_{i<m}
+\sum_{k=0}^{i}
+\binom{i}{k}\operatorname{fus}(s_A,s_B)(k)\\
+&=
+\sum_{k=0}^{m-1}
+\operatorname{fus}(s_A,s_B)(k)
+\sum_{i<m}\binom{i}{k}.
+\end{aligned}
+\]
+By the hockey-stick identity, $\sum_{i<m}\binom{i}{k}=\binom{m}{k+1}$. Hence
+\[
+O_{(A,B)}(m)
+=
+\sum_{k=0}^{m-1}
+\binom{m}{k+1}
+\operatorname{fus}(s_A,s_B)(k).
+\]
+Using the recurrence, $\operatorname{fus}(s_A,s_B)(k)=s_{(A,B)}(k+\nobreak 1)$, we get
+\[
+O_{(A,B)}(m)
+=
+\sum_{k=0}^{m-1}
+\binom{m}{k+1}
+s_{(A,B)}(k+1).
+\]
+Since $s_{(A,B)}(0)=0$, this is exactly
+\[
+\sum_{r=0}^{m}\binom{m}{r}s_{(A,B)}(r)
+=
+\beta s_{(A,B)}(m).
+\qedhere
+\]
+\end{proof}
+
+For the actual history profile, $O_T(x)$ counts maps from the internal nodes of $T$ to $\{0,\dots,x-\nobreak 1\}$ that are strictly increasing toward descendants, but not necessarily surjective. Indeed, if the image has size $z$, one chooses it in $\binom{x}{z}$ ways and then uses a surjective history on $z$ ordered events. Thus $O_T$ is a polynomial of degree $|T|-1$.
+
+\begin{corollary}[Extracting binomial coefficients from $Q$]\label{r:3.3}
+
+We use the notation of Definition~\ref{r:4.1} below. For a function $\varphi:\mathbb N\to\mathbb Z$, write $\bar\varphi(m,d)=\varphi(m)$, and write $Q(\varphi)$ for $Q(\bar\varphi)$.
+
+Let $A,B$ be shapes. If $Q(O_B-\nobreak O_A)$, then
+\[
+s_A(z)\le s_B(z)
+\qquad
+\forall z.
+\]
+
+\end{corollary}
+
+\begin{proof}
+
+More generally, let $f,g:\mathbb N\to\mathbb N$. We show that $Q(\beta g-\nobreak \beta f)$ implies
+\[
+f(z)\le g(z)
+\qquad
+\forall z.
+\]
+This is proved by induction on $z$, simultaneously for all pairs $(f,g)$. First, $\beta f(0)=f(0)$. Also Pascal's identity gives $\beta f(m+\nobreak 1)=\beta f(m)+\beta(\sigma f)(m)$, where $\sigma f(z)=f(z+\nobreak 1)$. Therefore, if $D$ denotes the forward difference in the first variable,
+\[
+D(\beta g-\beta f)=\beta(\sigma g)-\beta(\sigma f).
+\]
+If $Q(\beta g-\nobreak \beta f)$ holds, then the value at $(0,0)$ is non-negative, so $0\le \beta g(0)-\beta f(0)=g(0)-f(0)$, and $f(0)\le g(0)$. For the induction step, $Q(\beta g-\nobreak \beta f)$ implies $Q(D(\beta g-\nobreak \beta f))$, hence $Q(\beta(\sigma g)-\nobreak \beta(\sigma f))$. Applying the induction hypothesis to $\sigma f,\sigma g$ yields $f(z+\nobreak 1)=\sigma f(z)\le \sigma g(z)=g(z+\nobreak 1)$. Now take $f=s_A$ and $g=s_B$. By Lemma~\ref{r:3.2},
+\[
+O_A=\beta s_A,
+\qquad
+O_B=\beta s_B,
+\]
+so the conclusion follows. For polynomials one also has $s_T(z)=(D^zO_T)(0)$, but the converse is not needed.
+\end{proof}
+
+\section{The class \texorpdfstring{$Q$}{Q}}\label{s:4}
+
+For $F:\mathbb N^2\to\mathbb Z$, define forward differences $DF(m,d)=F(m+\nobreak 1,d)-F(m,d)$, and $EF(m,d)=F(m,d+\nobreak 1)-F(m,d)$. Translations are
+\[
+\sigma_1F(m,d)=F(m+1,d),
+\qquad
+\sigma_2F(m,d)=F(m,d+1).
+\]
+We also use $\Sigma_1F(m,d)=\sum_{i<m}F(i,d)$, $\Sigma_2F(m,d)=\sum_{i<d}F(m,i)$, $\Gamma F(m,d)=\sum_{i<m}F(i,m-\nobreak i+\nobreak d)$, $\Lambda F(m,d)=F(m+\nobreak d,0)$, and $\rho F(m,d)=F(m,0)$. For one-variable functions write $I\varphi(x)=\sum_{i<x}\varphi(i)$. Finally, for $f,g:\mathbb N\to\mathbb Z$, put $M(f,g)(m,d)=f(m)g(m+\nobreak d)$. With the constant extension $\bar f(m,d)=f(m)$, $M(f,g)=\bar f\cdot \Lambda\bar g$.
+
+\begin{definition}[The class $Q$]\label{r:4.1}
+
+For $F:\mathbb N^2\to\mathbb Z$ define properties $P_n(F)$ recursively. For $n=0$, $P_0(F)\iff \forall m,d,\ F(m,d)\ge0$. For $n+1$,
+\[
+P_{n+1}(F)
+\iff
+\left(\forall m,d,\ F(m,d)\ge0\right)
+\wedge
+P_n(DF)
+\wedge
+P_n(EF).
+\]
+Finally, $Q(F)\iff \forall n,\ P_n(F)$. Equivalently, $Q(F)$ means that all mixed forward differences are non-negative:
+\[
+D^pE^qF(m,d)\ge0
+\qquad
+\forall p,q,m,d\ge0.
+\]
+
+\end{definition}
+
+\begin{lemma}[Immediate facts about $Q$]\label{r:4.2}
+
+The following hold.
+
+\begin{enumerate}
+\item If $Q(F)$, then $Q(DF)$, $Q(EF)$.
+\item If $Q(F)$, then $Q(\sigma_1F)$, $Q(\sigma_2F)$.
+\item If $Q(F)$, then $Q(\rho F)$.
+\item Every constant $c\ge0$ belongs to $Q$.
+\end{enumerate}
+
+\end{lemma}
+
+\begin{proof}
+
+The first assertion is immediate from the definition, since $P_{n+1}(F)$ contains $P_n(DF)$ and $P_n(EF)$.
+
+For translations, $D^pE^q(\sigma_1F)(m,d)=D^pE^qF(m+\nobreak 1,d)$, and $D^pE^q(\sigma_2F)(m,d)=D^pE^qF(m,d+\nobreak 1)$, so non-negativity is preserved.
+
+For $\rho F(m,d)=F(m,0)$ one has
+\[
+D(\rho F)=\rho(DF),
+\qquad
+E(\rho F)=0.
+\]
+The claim follows by induction on $n$ in the definition of $P_n$.
+
+A non-negative constant has all non-trivial forward differences equal to $0$, so it belongs to $Q$.
+\end{proof}
+
+\begin{lemma}[Closure properties of $Q$]\label{r:4.3}
+
+The class $Q$ is closed under the following operations:
+
+\begin{enumerate}
+\item sum: $Q(F),Q(G)\Longrightarrow Q(F+\nobreak G)$;
+\item product: $Q(F),Q(G)\Longrightarrow Q(FG)$;
+\item vertical summation: $Q(F)\Longrightarrow Q(\Sigma_2F)$;
+\item horizontal summation: $Q(F)\Longrightarrow Q(\Sigma_1F)$;
+\item triangular transform: $Q(F)\Longrightarrow Q(\Gamma F)$;
+\item diagonal restriction: $Q(F)\Longrightarrow Q(\Lambda F)$.
+\end{enumerate}
+
+\end{lemma}
+
+\begin{proof}
+
+For each operation one proves, by induction on $n$, that $P_n$ is preserved, expressing the differences of the transformed function in terms of the same operations applied to functions still in $Q$.
+
+For sums,
+\[
+D(F+G)=DF+DG,
+\qquad
+E(F+G)=EF+EG,
+\]
+so closure follows immediately; in fact, if $P_n(F)$ and $P_n(G)$ hold, then $P_n(F+\nobreak G)$ holds.
+
+For products use the discrete Leibniz rules $D(FG)=DF\cdot G+\sigma_1F\cdot DG$, and $E(FG)=EF\cdot G+\sigma_2F\cdot EG$. At level $0$ the product of two non-negative functions is non-negative. At the induction step, Lemma~\ref{r:4.2} puts $DF$, $EF$, $DG$, $EG$, $\sigma_1F$, and $\sigma_2F$ in $Q$, and the induction hypothesis plus closure under sums gives the result.
+
+For vertical summation, $D(\Sigma_2F)=\Sigma_2(DF)$, and
+\[
+E(\Sigma_2F)(m,d)
+=
+\Sigma_2F(m,d+1)-\Sigma_2F(m,d)
+=
+F(m,d).
+\]
+Thus $Q(F)$ implies $Q(\Sigma_2F)$ by induction. Similarly,
+\[
+D(\Sigma_1F)=F,
+\qquad
+E(\Sigma_1F)=\Sigma_1(EF),
+\]
+which gives closure under $\Sigma_1$.
+
+For the triangular transform, $E(\Gamma F)=\Gamma(EF)$. Moreover,
+\[
+\begin{aligned}
+D(\Gamma F)(m,d)
+&=
+\Gamma F(m+1,d)-\Gamma F(m,d)\\
+&=
+\sum_{i<m+1}F(i,m+1-i+d)
+-
+\sum_{i<m}F(i,m-i+d)\\
+&=
+F(m,d+1)
++
+\sum_{i<m}\left(F(i,m+1-i+d)-F(i,m-i+d)\right)\\
+&=
+\sigma_2F(m,d)+\Gamma(EF)(m,d).
+\end{aligned}
+\]
+Closure under translations, sums, and the induction hypothesis for $\Gamma(EF)$ gives $Q(\Gamma F)$.
+
+Finally, for $\Lambda F(m,d)=F(m+\nobreak d,0)$, one has
+\[
+D(\Lambda F)=\Lambda(DF),
+\qquad
+E(\Lambda F)=\Lambda(DF).
+\]
+Thus $Q(\Lambda F)$ follows by induction.
+\end{proof}
+
+\begin{lemma}[Positivity of $O_T$ and of $M(O_A,O_B)$]\label{r:4.4}
+
+For every shape $T$, $Q(O_T)$, that is, $Q(\bar O_T)$. Moreover, for every pair of shapes $A,B$, $Q(M(O_A,O_B))$.
+
+\end{lemma}
+
+\begin{proof}
+
+We first prove $Q(O_T)$ by induction on $T$. If $T=\bullet$, then $O_\bullet=1$, so $Q(O_\bullet)$ by Lemma~\ref{r:4.2}. If $T=(A,B)$, then $O_{(A,B)}(m)=\sum_{i<m}O_A(i)O_B(i)$, or, in two-variable notation,
+\[
+\bar O_{(A,B)}=\Sigma_1(\bar O_A\cdot\bar O_B).
+\]
+By induction $Q(\bar O_A)$ and $Q(\bar O_B)$; closure under products and $\Sigma_1$ gives $Q(\bar O_{(A,B)})$.
+
+For the second assertion, $M(O_A,O_B)=\bar O_A\cdot\Lambda\bar O_B$. Since $Q(\bar O_A)$ and $Q(\bar O_B)$, closure under $\Lambda$ and products gives $Q(M(O_A,O_B))$.
+\end{proof}
+
+\begin{remark}[Interpretation in the binomial basis]\label{r:4.5}
+
+This remark is only heuristic for the proof below, which uses the definition of $Q$ directly. If $F(m,d)$ is an integer-valued polynomial in $m,d$, then $Q(F)$ is equivalent to non-negativity of the coefficients of $F$ in the binomial basis $\binom{m}{p}\binom{d}{q}$. Indeed, if
+\[
+F(m,d)=\sum_{p,q}c_{p,q}\binom{m}{p}\binom{d}{q},
+\]
+then $c_{p,q}=D^pE^qF(0,0)$. Also,
+\[
+D^{p'}E^{q'}F(m,d)
+=
+\sum_{p,q}
+c_{p+p',q+q'}
+\binom{m}{p}
+\binom{d}{q}.
+\]
+Thus all $c_{p,q}$ are non-negative if and only if all mixed forward differences are non-negative on $\mathbb N^2$.
+
+\end{remark}
+
+\section{Arithmetic of the cut and the Harding lemma}\label{s:5}
+
+Write $O_n(m):=O_{h_n}(m)$ for the strict order polynomial of the Harding tree with $n$ leaves. As before, $Q(O_n)$ means $Q(\bar O_n)$, where $\bar O_n(m,d)=O_n(m)$.
+
+For $n\ge2$ put
+\[
+\ell(n)=\min(\tau(n),n-\tau(n)),
+\qquad
+r(n)=\max(\tau(n),n-\tau(n)).
+\]
+
+\begin{lemma}[Characterization of the cut]\label{r:5.1}
+
+For $n\ge2$, $\tau(n)$ is a power of $2$ and $n\le3\tau(n)<2n$. Thus $\tau(n)$ is the unique power of $2$ in $[n/3,2n/3)$.
+
+Conversely, if $n\le3\cdot2^k<2n$, then $\tau(n)=2^k$.
+
+\end{lemma}
+
+\begin{proof}
+
+For $n=2,3$, one has $\tau(n)=1$ and $n\le3<2n$. Now let $n\ge4$. Put
+\[
+q=\left\lfloor\frac{n-1}{3}\right\rfloor\ge1,
+\qquad
+j=\lfloor\log_2 q\rfloor.
+\]
+By definition, $\tau(n)=2^{j+1}$. From $2^j\le q<2^{j+1}$ we get $3\cdot2^j\le3q\le n-1$ and $n-1<3(q+\nobreak 1)\le3\cdot2^{j+1}$. Hence $3\cdot2^j<n\le3\cdot2^{j+1}$. Since $\tau(n)=2^{j+1}$, this gives $n\le3\tau(n)$. Also, $3\tau(n)=3\cdot2^{j+1}=6\cdot2^j<2n$, because $3\cdot2^j<n$. Therefore $n\le3\tau(n)<2n$. Thus $\tau(n)\in[n/3,2n/3)$. Uniqueness follows because two distinct powers of $2$ differ by a factor at least $2$, whereas an interval $[x,2x)$ contains at most one power of $2$.
+
+Conversely, if $n\le3\cdot2^k<2n$, then $2^k$ is a power of $2$ in $[n/3,2n/3)$, hence by uniqueness it equals $\tau(n)$.
+\end{proof}
+
+\begin{corollary}[Stability or doubling of the cut]\label{r:5.2}
+
+Let $n\ge2$ and $t=\tau(n)$.
+
+\begin{itemize}
+\item If $n\neq3t$, then $\tau(n+\nobreak 1)=t$.
+\item If $n=3t$, then $\tau(n+\nobreak 1)=2t$.
+\end{itemize}
+
+In particular, $\tau(n+\nobreak 1)=\tau(n)$ if $3\nmid n$.
+
+\end{corollary}
+
+\begin{proof}
+
+If $n+1\le3t$, then $n+1\le3t<2n<2(n+\nobreak 1)$. By Lemma~\ref{r:5.1} applied to $n+1$, $\tau(n+\nobreak 1)=t$.
+
+Otherwise, $3t<n+1$. Since Lemma~\ref{r:5.1} also gives $n\le3t$, we have $n\le3t<n+1$, hence $n=3t$. In this case $n+1=3t+1\le6t<2(n+\nobreak 1)$, so Lemma~\ref{r:5.1} gives $\tau(n+\nobreak 1)=2t$. If $3\nmid n$, the second case is impossible.
+\end{proof}
+
+\begin{corollary}[Monotonicity of $\ell$ and $r$]\label{r:5.3}
+
+For $n\ge2$,
+\[
+\ell(n)\le\ell(n+1),
+\qquad
+r(n)\le r(n+1).
+\]
+Thus $\ell$ and $r$ are non-decreasing on $n\ge2$, and $1\le\ell(n)\le r(n)<n$.
+
+\end{corollary}
+
+\begin{proof}
+
+Let $t=\tau(n)$. By Corollary~\ref{r:5.2} there are two cases.
+
+If $\tau(n+\nobreak 1)=\tau(n)=t$, then the unordered pair $\{t,n-\nobreak t\}$ becomes $\{t,n+\nobreak 1-\nobreak t\}$. One element stays fixed and the other increases by $1$, so neither the minimum nor the maximum decreases.
+
+If $n=3t$, then $\{t,n-\nobreak t\}=\{t,2t\}$, whereas $\tau(n+\nobreak 1)=2t$ and
+\[
+\{\tau(n+1),n+1-\tau(n+1)\}
+=
+\{2t,t+1\}.
+\]
+The minimum increases from $t$ to $t+1$, and the maximum remains $2t$.
+
+Finally, $1\le\ell(n)\le r(n)<n$ follows from $\tau(n)>0$ and $\tau(n)<n$ for $n\ge2$.
+\end{proof}
+
+\begin{lemma}[Dyadic decomposition]\label{r:5.4}
+
+If $2^{k+1}\le n\le2^{k+2}$, then there exist $x,y$ such that $\{\tau(n),n-\nobreak \tau(n)\}=\{x,y\}$, $2^k\le x\le y\le2^{k+1}$, and $x+y=n$. Consequently, in the abstract setting, if $H_n=H_{\tau(n)}\odot H_{n-\tau(n)}$ and $\odot$ is commutative, then $H_n=H_x\odot H_y$.
+
+\end{lemma}
+
+\begin{proof}
+
+If $n\le3\cdot2^k$, then, since $2^{k+1}\le n$, $3\cdot2^k<4\cdot2^k\le2n$. By Lemma~\ref{r:5.1}, $\tau(n)=2^k$. Take
+\[
+x=2^k,
+\qquad
+y=n-2^k.
+\]
+Then $x+y=n$ and $2^k\le y\le2^{k+1}$. If instead $n>3\cdot2^k$, then $n\le4\cdot2^k<3\cdot2^{k+1}<2n$. By Lemma~\ref{r:5.1}, $\tau(n)=2^{k+1}$. Using commutativity, take
+\[
+x=n-2^{k+1},
+\qquad
+y=2^{k+1}.
+\]
+Then
+\[
+2^k<x\le2^{k+1},
+\qquad
+y=2^{k+1},
+\]
+and again $x+y=n$.
+\end{proof}
+
+\begin{lemma}[Trichotomy of pairs]\label{r:5.5}
+
+For $1\le a\le b$, at least one of the following alternatives holds:
+
+\begin{enumerate}
+\item $a=\tau(a+\nobreak b)$ or $b=\tau(a+\nobreak b)$;
+\item there exists $k$ such that $2^k<a\le b<2^{k+1}$;
+\item there exists $k$ such that $a<2^k<b$.
+\end{enumerate}
+
+Moreover, if $2^k\le a\le b\le2^{k+1}$ and
+\[
+a=2^k
+\qquad\text{or}\qquad
+b=2^{k+1},
+\]
+then case 1 holds.
+
+\end{lemma}
+
+\begin{proof}
+
+Choose $k$ such that $2^k\le a<2^{k+1}$. Put $N=a+b$. If $b>2^{k+1}$, then $a<2^{k+1}<b$, which is case 3.
+
+Assume $b\le2^{k+1}$. If
+\[
+b<2^{k+1}
+\qquad\text{and}\qquad
+a>2^k,
+\]
+then $2^k<a\le b<2^{k+1}$, which is case 2.
+
+It remains that at least one endpoint is reached. If
+\[
+a=2^k
+\qquad\text{and}\qquad
+b\le2^{k+1},
+\]
+then $N=a+b\in[2^{k+1},3\cdot\nobreak 2^k]$. Hence $N\le3\cdot2^k<2N$, and Lemma~\ref{r:5.1} gives $\tau(N)=2^k=a$. If instead
+\[
+b=2^{k+1}
+\qquad\text{and}\qquad
+a>2^k,
+\]
+then, under the present choice of $k$, also $a<2^{k+1}$, so $N=a+b\in(3\cdot\nobreak 2^k,4\cdot\nobreak 2^k)$. Thus $N\le3\cdot2^{k+1}<2N$, and Lemma~\ref{r:5.1} gives $\tau(N)=2^{k+1}=b$. The same computations prove the final assertion. The only additional endpoint case is $a=b=2^{k+1}$, where $N=4\cdot2^k$, and still $N\le3\cdot2^{k+1}<2N$, so $\tau(N)=2^{k+1}=b$.
+\end{proof}
+
+\begin{theorem}[Harding lemma in totally monotone form]\label{r:5.6}
+
+For every $a\ge1$, $Q(O_a)$. Moreover, if $1\le a\le b$, then
+\[
+Q\bigl(M(O_a,O_b)-M(O_b,O_a)\bigr),
+\]
+that is,
+\[
+Q\left((m,d)\mapsto
+O_a(m)O_b(m+d)-O_b(m)O_a(m+d)
+\right).
+\]
+
+\end{theorem}
+
+\begin{proof}
+
+For $n\ge2$ put $F_n(i)=O_{\ell(n)}(i)O_{r(n)}(i)$. Since $h_n=(h_{\tau(n)},h_{n-\tau(n)})$, we have
+\[
+O_n(m)=\sum_{i<m}O_{\tau(n)}(i)O_{n-\tau(n)}(i).
+\]
+Because $\{\ell(n),r(n)\}=\{\tau(n),n-\nobreak \tau(n)\}$, and multiplication is commutative, $O_n(m)=\sum_{i<m}F_n(i)$.
+
+\runin{Step~1. Positivity of $O_a$.}
+We prove $Q(O_a)$ by strong induction on $a$. For $a=1$, $h_1=\bullet$ and $O_1(m)=1$, so $Q(O_1)$. Let $a\ge2$. Then $O_a(m)=\sum_{i<m}O_{\ell(a)}(i)O_{r(a)}(i)$. By Corollary~\ref{r:5.3}, $1\le\ell(a)\le r(a)<a$. The induction hypothesis gives $Q(O_{\ell(a)})$ and $Q(O_{r(a)})$; closure under products and $\Sigma_1$ gives $Q(O_a)$.
+
+\runin{Step~2. Comparison between $a$ and $b$.}
+We prove
+\[
+Q\bigl(M(O_a,O_b)-M(O_b,O_a)\bigr)
+\]
+by strong induction on $b$, with $a$ arbitrary subject to $1\le a\le b$.
+
+First let $a=1$. Since $O_1=1$, the function is $O_b(m+\nobreak d)-O_b(m)$. It telescopes as
+\[
+O_b(m+d)-O_b(m)
+=
+\sum_{i<d}\bigl(O_b(m+i+1)-O_b(m+i)\bigr).
+\]
+Equivalently,
+\[
+O_b(m+d)-O_b(m)
+=
+\Sigma_2\Lambda(D\bar O_b)(m,d).
+\]
+By Step~1, $Q(O_b)$; hence $Q(D\bar O_b)$, then $Q(\Lambda(D\bar O_b))$, and finally, by closure under $\Sigma_2$, the required function belongs to $Q$.
+
+Now assume $a>1$. Then $a\ge2$ and, since $a\le b$, also $b\ge2$. By Corollary~\ref{r:5.3}, iterated from $a$ to $b$,
+\[
+\ell(a)\le\ell(b),
+\qquad
+r(a)\le r(b).
+\]
+Also
+\[
+1\le\ell(a),
+\qquad
+\ell(b)<b,
+\qquad
+r(b)<b.
+\]
+Thus the induction hypothesis applies to the pairs
+\[
+(\ell(a),\ell(b))
+\qquad\text{and}\qquad
+(r(a),r(b)).
+\]
+We obtain
+\[
+Q\left(
+M(O_{\ell(a)},O_{\ell(b)})
+-
+M(O_{\ell(b)},O_{\ell(a)})
+\right)
+\]
+and
+\[
+Q\left(
+M(O_{r(a)},O_{r(b)})
+-
+M(O_{r(b)},O_{r(a)})
+\right).
+\]
+By Step~1 and the closure properties,
+\[
+Q\bigl(\bar O_{r(a)}\cdot\Lambda\bar O_{r(b)}\bigr)
+\]
+and
+\[
+Q\bigl(\bar O_{\ell(b)}\cdot\Lambda\bar O_{\ell(a)}\bigr).
+\]
+Use the algebraic identity
+\[
+\begin{aligned}
+&F_a(m)F_b(m+d)-F_b(m)F_a(m+d)\\
+&=
+\bigl(
+O_{\ell(a)}(m)O_{\ell(b)}(m+d)
+-
+O_{\ell(b)}(m)O_{\ell(a)}(m+d)
+\bigr)
+O_{r(a)}(m)O_{r(b)}(m+d)\\
+&\quad+
+\bigl(
+O_{r(a)}(m)O_{r(b)}(m+d)
+-
+O_{r(b)}(m)O_{r(a)}(m+d)
+\bigr)
+O_{\ell(b)}(m)O_{\ell(a)}(m+d).
+\end{aligned}
+\]
+Closure under products and sums gives $Q(\varphi)$, where $\varphi(m,d)=F_a(m)F_b(m+\nobreak d)-F_b(m)F_a(m+\nobreak d)$. Now $O_b(m+\nobreak d)=O_b(m)+\sum_{i<d}F_b(m+\nobreak i)$, and similarly for $a$. Hence
+\[
+\begin{aligned}
+& O_a(m)O_b(m+d)-O_b(m)O_a(m+d)\\
+&=
+\sum_{i<d}
+\bigl(
+O_a(m)F_b(m+i)-O_b(m)F_a(m+i)
+\bigr)\\
+&=
+\sum_{i<d}\sum_{j<m}
+\left[
+F_a(j)F_b(j+(m-j+i))
+-
+F_b(j)F_a(j+(m-j+i))
+\right]\\
+&=
+\Sigma_2\Gamma\varphi(m,d).
+\end{aligned}
+\]
+Since $Q(\varphi)$ and $Q$ is closed under $\Gamma$ and $\Sigma_2$, we get
+\[
+Q\bigl(M(O_a,O_b)-M(O_b,O_a)\bigr).
+\]
+This completes the induction and the proof.
+\end{proof}
+
+\section{The exchange relation \texorpdfstring{$R$}{R}}\label{s:6}
+
+For functions $f,g:\mathbb N\to\mathbb Z$ we recall the notation $M(f,g)(m,d)=f(m)g(m+\nobreak d)$. For shapes $a,b,A,B$ put $\Delta=M(O_A,O_B)-M(O_a,O_b)$ and $\Delta'=M(O_B,O_A)-M(O_b,O_a)$.
+
+\begin{definition}[The relation $R$]\label{r:6.1}
+
+We write $R(a,b;A,B)$ if both conditions $Q(\Delta)$ and $Q(\Delta+\nobreak \Delta')$ hold. Explicitly, $R(a,b;A,B)$ means
+\[
+Q\bigl(M(O_A,O_B)-M(O_a,O_b)\bigr)
+\]
+and
+\[
+Q\left(
+\bigl(M(O_A,O_B)-M(O_a,O_b)\bigr)
++
+\bigl(M(O_B,O_A)-M(O_b,O_a)\bigr)
+\right).
+\]
+
+\end{definition}
+
+\begin{lemma}[Basic exchange]\label{r:6.2}
+
+If
+\[
+Q\bigl(M(O_a,O_b)-M(O_b,O_a)\bigr),
+\]
+then $R(b,a;a,b)$.
+
+\end{lemma}
+
+\begin{proof}
+
+For $R(b,a;a,b)$ the first component is exactly the assumed inequality. The symmetrized component is
+\[
+\begin{aligned}
+&
+\bigl(M(O_a,O_b)-M(O_b,O_a)\bigr)
++
+\bigl(M(O_b,O_a)-M(O_a,O_b)\bigr)
+\\
+&=0.
+\end{aligned}
+\]
+Since $Q(0)$, the result follows.
+\end{proof}
+
+\begin{lemma}[Algebraic product lemma]\label{r:6.3}
+
+Let $a,b,A,B,C,F:\mathbb N\to\mathbb Z$. We write pointwise products by juxtaposition, for instance $CA$ for the function $m\mapsto C(m)A(m)$. Suppose that
+\[
+Q(M(C,F)),
+\qquad
+Q(M(F,C)),
+\]
+\[
+Q(M(C,F)-M(F,C)),
+\]
+\[
+Q(M(A,B)-M(a,b)),
+\]
+and
+\[
+Q\left(
+(M(A,B)-M(a,b))+(M(B,A)-M(b,a))
+\right).
+\]
+Then
+\[
+Q\bigl(M(CA,FB)-M(Ca,Fb)\bigr)
+\]
+and
+\[
+Q\left(
+\bigl(M(CA,FB)-M(Ca,Fb)\bigr)
++
+\bigl(M(FB,CA)-M(Fb,Ca)\bigr)
+\right).
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+The first identity is
+\[
+M(CA,FB)-M(Ca,Fb)
+=
+M(C,F)\bigl(M(A,B)-M(a,b)\bigr).
+\]
+The first conclusion follows from closure of $Q$ under products.
+
+For the symmetrized expression we use
+\[
+\begin{aligned}
+&
+\bigl(M(CA,FB)-M(Ca,Fb)\bigr)
++
+\bigl(M(FB,CA)-M(Fb,Ca)\bigr)
+\\
+&=
+\bigl(M(C,F)-M(F,C)\bigr)
+\bigl(M(A,B)-M(a,b)\bigr)
+\\
+&\quad+
+M(F,C)
+\left[
+\bigl(M(A,B)-M(a,b)\bigr)
++
+\bigl(M(B,A)-M(b,a)\bigr)
+\right].
+\end{aligned}
+\]
+Each factor belongs to $Q$ by hypothesis, and $Q$ is closed under products and sums.
+\end{proof}
+
+\begin{lemma}[Integration]\label{r:6.4}
+
+For $\varphi:\mathbb N\to\mathbb Z$ put $I\varphi(x)=\sum_{i<x}\varphi(i)$. Then, for $f,g:\mathbb N\to\mathbb Z$,
+\[
+M(If,Ig)
+=
+\Sigma_1\rho\,M(f,g)
++
+\Sigma_1\rho\,\Gamma\bigl(M(f,g)+M(g,f)\bigr)
++
+\Sigma_2\Gamma\,M(f,g).
+\]
+Consequently, for functions $A,B,a,b:\mathbb N\to\mathbb Z$ put $\Delta=M(A,B)-M(a,b)$ and $\Delta'=M(B,A)-M(b,a)$. If $Q(\Delta)$ and $Q(\Delta+\nobreak \Delta')$, then
+\[
+Q\bigl(M(IA,IB)-M(Ia,Ib)\bigr)
+\quad\text{and}\quad
+Q\bigl(M(IA,IB)-M(Ia,Ib)+M(IB,IA)-M(Ib,Ia)\bigr).
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+We have
+\[
+M(If,Ig)(x,y)
+=
+\sum_{i<x}\sum_{j<x+y}f(i)g(j).
+\]
+We split the pairs $(i,j)$ into three parts.
+
+First, on the diagonal $j=i<x$, the contribution is
+\[
+\sum_{i<x}f(i)g(i)
+=
+\sum_{i<x}M(f,g)(i,0)
+=
+\Sigma_1\rho\,M(f,g)(x,y).
+\]
+Second, for $i\ne j$ and both indices $<x$, grouping the two orientations gives
+\[
+\sum_{p<q<x}\bigl(f(p)g(q)+g(p)f(q)\bigr).
+\]
+If $V=M(f,g)+M(g,f)$, this contribution is
+\[
+\sum_{q<x}\sum_{p<q}V(p,q-p)
+=
+\Sigma_1\rho\,\Gamma V(x,y).
+\]
+Third, for $x\le j<x+y$, write $j=x+t$ with $t<y$. The contribution is $\sum_{t<y}\sum_{i<x}f(i)g(x+\nobreak t)$. Since $M(f,g)(i,x-\nobreak i+\nobreak t)=f(i)g(x+\nobreak t)$, this is $\Sigma_2\Gamma\,M(f,g)(x,y)$. Adding the three contributions proves the identity.
+
+For the second statement, applying the identity to the four pairs $(A,B)$, $(a,b)$, $(B,A)$, $(b,a)$ and subtracting, with
+\[
+\Delta=M(A,B)-M(a,b),
+\qquad
+\Delta'=M(B,A)-M(b,a),
+\]
+gives
+\[
+M(IA,IB)-M(Ia,Ib)
+=
+\Sigma_1\rho\Delta
++
+\Sigma_1\rho\Gamma(\Delta+\Delta')
++
+\Sigma_2\Gamma\Delta.
+\]
+The symmetrized version is
+\[
+\Sigma_1\rho(\Delta+\Delta')
++
+2\,\Sigma_1\rho\Gamma(\Delta+\Delta')
++
+\Sigma_2\Gamma(\Delta+\Delta').
+\]
+Thus, whenever $Q(\Delta)$ and $Q(\Delta+\nobreak \Delta')$ hold, both functions are in $Q$, by the closure of $Q$ under $\Sigma_1$, $\Sigma_2$, $\Gamma$, $\rho$ and sums.
+\end{proof}
+
+\begin{proposition}[Stability of $R$ under adding subtrees]\label{r:6.5}
+
+Suppose that
+\[
+Q\bigl(M(O_C,O_F)-M(O_F,O_C)\bigr)
+\]
+and $R(a,b;A,B)$. Then $R((C,a),(F,b);(C,A),(F,B))$.
+
+\end{proposition}
+
+\begin{proof}
+
+By Lemma~\ref{r:4.4},
+\[
+Q(M(O_C,O_F)),
+\qquad
+Q(M(O_F,O_C)).
+\]
+Together with the assumed relation $R(a,b;A,B)$ and the hypothesis
+\[
+Q\bigl(M(O_C,O_F)-M(O_F,O_C)\bigr),
+\]
+Lemma~\ref{r:6.3} gives the required comparison, and its symmetrized version, for the pointwise products
+\[
+O_C O_A,\quad O_F O_B,
+\qquad
+O_C O_a,\quad O_F O_b.
+\]
+But
+\[
+O_{(C,A)}=I(O_C O_A),
+\qquad
+O_{(F,B)}=I(O_F O_B),
+\]
+and similarly for $(C,a)$ and $(F,b)$. Lemma~\ref{r:6.4} integrates the product comparison and gives exactly $R((C,a),(F,b);(C,A),(F,B))$.
+\end{proof}
+
+\begin{proposition}[Consequences for profiles]\label{r:6.6}
+
+If $R(a,b;A,B)$, then
+\[
+Q\left((m,d)\mapsto O_{(A,B)}(m)-O_{(a,b)}(m)\right).
+\]
+Consequently, for every function $s$ satisfying the three hypotheses of Lemma~\ref{r:3.2},
+\[
+s_{(a,b)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+Moreover, if $R(a,b;A,B)$, then for every shape $C$,
+\[
+Q\left((m,d)\mapsto
+O_{((C,A),B)}(m)-O_{((C,a),b)}(m)
+\right),
+\]
+and hence
+\[
+s_{((C,a),b)}(z)
+\le
+s_{((C,A),B)}(z)
+\qquad
+\forall z.
+\]
+
+\end{proposition}
+
+\begin{proof}
+
+Let $\Delta=M(O_A,O_B)-M(O_a,O_b)$. The first component of $R(a,b;A,B)$ says that $Q(\Delta)$. At the root,
+\[
+\begin{aligned}
+O_{(A,B)}(x)-O_{(a,b)}(x)
+&=
+\sum_{i<x}
+\left[
+O_A(i)O_B(i)-O_a(i)O_b(i)
+\right]
+\\
+&=
+\sum_{i<x}\Delta(i,0)
+\\
+&=
+\Sigma_1\rho\Delta(x,\cdot).
+\end{aligned}
+\]
+Since $Q$ is closed under $\rho$ and $\Sigma_1$, $Q(O_{(A,B)}-\nobreak O_{(a,b)})$. Corollary~\ref{r:3.3} gives
+\[
+s_{(a,b)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+For the rotation, compute
+\[
+\begin{aligned}
+O_{((C,A),B)}(x)
+&=
+\sum_{j<x}O_{(C,A)}(j)O_B(j)
+\\
+&=
+\sum_{j<x}\sum_{i<j}
+O_C(i)O_A(i)O_B(j)
+\\
+&=
+\sum_{j<x}\sum_{i<j}
+O_C(i)M(O_A,O_B)(i,j-i).
+\end{aligned}
+\]
+Subtracting the analogous formula for $((C,a),b)$ gives
+\[
+\begin{aligned}
+&
+O_{((C,A),B)}(x)-O_{((C,a),b)}(x)
+\\
+&=
+\sum_{j<x}\sum_{i<j}
+O_C(i)\Delta(i,j-i)
+\\
+&=
+\Sigma_1\rho\,\Gamma(\bar O_C\cdot\Delta)(x,\cdot).
+\end{aligned}
+\]
+By Lemma~\ref{r:4.4}, $Q(O_C)$; hence, by closure under products, $\Gamma$, $\rho$ and $\Sigma_1$,
+\[
+Q\left(O_{((C,A),B)}-O_{((C,a),b)}\right).
+\]
+Another application of Corollary~\ref{r:3.3} gives
+\[
+s_{((C,a),b)}(z)
+\le
+s_{((C,A),B)}(z)
+\qquad
+\forall z.
+\]
+Both consequences use only the first component of $R$.
+\end{proof}
+
+\section{The relation \texorpdfstring{$R_s$}{R_s} between profiles}\label{s:7}
+
+Throughout this section we fix a function
+\[
+s:\{\text{shapes}\}\to(\mathbb N\to\mathbb N)
+\]
+satisfying the three hypotheses of Lemma~\ref{r:3.2}:
+
+\begin{enumerate}
+\item the leaf condition;
+\item the value $0$ at a node for $z=0$;
+\item the fusion recurrence.
+\end{enumerate}
+
+We write $s_A$ for the profile of the shape $A$.
+
+\begin{definition}[The relation $R_s$]\label{r:7.1}
+
+We define $R_s(a,b;A,B)$ to mean that there exist shapes $c,d$ such that
+\[
+s_a=s_c,
+\qquad
+s_b=s_d,
+\]
+and $R(c,d;A,B)$. The equalities $s_a=s_c$ and $s_b=s_d$ are equalities of functions $\mathbb N\to\mathbb N$.
+
+This definition allows us to replace the first two arguments of $R$ by shapes with the same profile. This is valid because the profile of a node depends only on the profiles of its two children: if
+\[
+s_a=s_c
+\qquad
+\text{and}
+\qquad
+s_b=s_d,
+\]
+then $s_{(a,b)}=s_{(c,d)}$. Indeed, at $z=0$ both profiles are $0$, and at $z+1$ the recurrence gives
+\[
+s_{(a,b)}(z+1)
+=
+\operatorname{fus}(s_a,s_b)(z)
+=
+\operatorname{fus}(s_c,s_d)(z)
+=
+s_{(c,d)}(z+1).
+\]
+
+\end{definition}
+
+\begin{proposition}[Properties of $R_s$]\label{r:7.2}
+
+The relation $R_s$ has the following five properties.
+
+\begin{enumerate}
+\item If $1\le a\le b$, then $R_s(h_b,h_a;h_a,h_b)$.
+\item If $1\le i\le j$ and $R_s(a,b;A,B)$, then $R_s((h_i,a),(h_j,b);(h_i,A),(h_j,B))$.
+\item If $R_s(a,b;A,B)$, then
+\[
+s_{(a,b)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+\item If $R_s(a,b;A,B)$, then, for every shape $C$,
+\[
+s_{((C,a),b)}(z)
+\le
+s_{((C,A),B)}(z)
+\qquad
+\forall z.
+\]
+\item $R_s$ is invariant under equal profiles in the first two arguments: if
+\[
+s_a=s_{a'},
+\qquad
+s_b=s_{b'},
+\]
+and $R_s(a,b;A,B)$, then $R_s(a',b';A,B)$.
+\end{enumerate}
+
+\end{proposition}
+
+\begin{proof}
+
+\runin{Property~1.}
+Let $1\le a\le b$. By Theorem~\ref{r:5.6},
+\[
+Q\bigl(M(O_{h_a},O_{h_b})-M(O_{h_b},O_{h_a})\bigr).
+\]
+Lemma~\ref{r:6.2} gives $R(h_b,h_a;h_a,h_b)$. Taking $c=h_b$ and $d=h_a$ in Definition~\ref{r:7.1} gives $R_s(h_b,h_a;h_a,h_b)$.
+
+\runin{Property~2.}
+Suppose $1\le i\le j$ and $R_s(a,b;A,B)$. Choose shapes $c,d$ such that
+\[
+s_a=s_c,
+\qquad
+s_b=s_d,
+\]
+and $R(c,d;A,B)$. By Theorem~\ref{r:5.6},
+\[
+Q\bigl(M(O_{h_i},O_{h_j})-M(O_{h_j},O_{h_i})\bigr).
+\]
+Proposition~\ref{r:6.5} gives $R((h_i,c),(h_j,d);(h_i,A),(h_j,B))$. Since the profile of a node depends only on the profiles of its children, $s_{(h_i,a)}=s_{(h_i,c)}$ and $s_{(h_j,b)}=s_{(h_j,d)}$. For example, at $z=0$ both sides are $0$, while at $z+1$,
+\[
+s_{(h_i,a)}(z+1)
+=
+\operatorname{fus}(s_{h_i},s_a)(z)
+=
+\operatorname{fus}(s_{h_i},s_c)(z)
+=
+s_{(h_i,c)}(z+1).
+\]
+The same argument applies to $(h_j,b)$ and $(h_j,d)$. Thus Definition~\ref{r:7.1}, with witnesses $(h_i,c)$ and $(h_j,d)$, yields $R_s((h_i,a),(h_j,b);(h_i,A),(h_j,B))$.
+
+\runin{Property~3.}
+Suppose $R_s(a,b;A,B)$. Choose $c,d$ with
+\[
+s_a=s_c,
+\qquad
+s_b=s_d,
+\qquad
+R(c,d;A,B).
+\]
+By Proposition~\ref{r:6.6},
+\[
+s_{(c,d)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+Since $s_{(a,b)}=s_{(c,d)}$, again by the node recurrence and the zero value at a node, we obtain
+\[
+s_{(a,b)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+
+\runin{Property~4.}
+With $c,d$ as above, Proposition~\ref{r:6.6} gives, for every shape $C$,
+\[
+s_{((C,c),d)}(z)
+\le
+s_{((C,A),B)}(z)
+\qquad
+\forall z.
+\]
+Since $s_a=s_c$ and $s_b=s_d$, the node recurrence gives $s_{((C,a),b)}=s_{((C,c),d)}$. Therefore
+\[
+s_{((C,a),b)}(z)
+\le
+s_{((C,A),B)}(z)
+\qquad
+\forall z.
+\]
+
+\runin{Property~5.}
+Suppose
+\[
+s_a=s_{a'},
+\qquad
+s_b=s_{b'},
+\]
+and $R_s(a,b;A,B)$. Choose $c,d$ such that
+\[
+s_a=s_c,
+\qquad
+s_b=s_d,
+\qquad
+R(c,d;A,B).
+\]
+Then
+\[
+s_{a'}=s_a=s_c,
+\qquad
+s_{b'}=s_b=s_d.
+\]
+The same witnesses $c,d$ prove $R_s(a',b';A,B)$.
+\end{proof}
+
+\section{The abstract induction}\label{s:8}
+
+The argument in this section is purely abstract. It proves that if a family $H_n$ is built with the same cut $\tau$ as the Harding trees, and if suitable local exchanges compatible with an order are available, then every product $H_i\odot H_j$ is dominated by $H_{i+j}$.
+
+Let $\alpha$ be a set with a commutative operation $\odot:\alpha\times\alpha\to\alpha$. We do not assume associativity. Let $H:\mathbb N_{\ge1}\to\alpha$ be a family such that, for $n\ge2$, $H_n=H_{\tau(n)}\odot H_{n-\tau(n)}$. The indices are in the domain because $1\le \tau(n)<n$ for $n\ge2$.
+
+Let $\preceq$ be a transitive relation on $\alpha$, reflexive on the elements $H_i$,
+\[
+H_i\preceq H_i
+\qquad
+\forall i\ge1,
+\]
+and compatible with $\odot$:
+\[
+x\preceq X,\qquad y\preceq Y
+\quad\Longrightarrow\quad
+x\odot y\preceq X\odot Y.
+\]
+Finally let $U$ be a four-place relation on $\alpha$ satisfying the following properties.
+
+\begin{enumerate}[label=\textup{(U\arabic*)},ref=\textup{(U\arabic*)},leftmargin=*]
+\item\label{U1} For $1\le x\le y$, $U(H_y,H_x;\ H_x,H_y)$.
+\item\label{U2} For $1\le x\le y$,
+\[
+U(a,b;\ A,B)
+\Longrightarrow
+U(H_x\odot a,\ H_y\odot b;\ H_x\odot A,\ H_y\odot B).
+\]
+\item\label{U3} \[
+U(a,b;\ A,B)
+\Longrightarrow
+a\odot b\preceq A\odot B.
+\]
+\item\label{U4} For every $i\ge1$,
+\[
+U(a,b;\ A,B)
+\Longrightarrow
+(H_i\odot a)\odot b\preceq (H_i\odot A)\odot B.
+\]
+\end{enumerate}
+
+All parenthesizations are those displayed.
+
+\begin{theorem}\label{r:8.1}
+
+For every $i,j\ge1$, $H_i\odot H_j\preceq H_{i+j}$.
+
+\end{theorem}
+
+The proof is given after Lemmas~\ref{r:8.2} and \ref{r:8.3}.
+
+\begin{lemma}[Exchange inside a dyadic block]\label{r:8.2}
+
+Assume the induction hypothesis
+\[
+\mathrm{IH}_N:
+\qquad
+H_i\odot H_j\preceq H_{i+j}
+\]
+for all $i,j\ge1$ with $i+j<N$. For every $k\ge0$ and all $a,b$ such that
+\[
+2^k<a\le b<2^{k+1},
+\qquad
+a+b\le N,
+\]
+there exist $u,v\in\mathbb N$ and $A,B\in\alpha$ such that
+\[
+2^k\le u<a,
+\qquad
+v\le2^{k+1},
+\qquad
+u+v=a+b,
+\]
+\[
+U(H_a,H_b;\ A,B),
+\]
+and
+\[
+A\preceq H_u,
+\qquad
+B\preceq H_v.
+\]
+
+\end{lemma}
+
+\begin{proof}
+
+We argue by induction on $k$.
+
+For $k=0$ the hypotheses would require $1<a\le b<2$, which is impossible.
+
+Assume the result at level $k$ and prove it at level $k+1$. Thus
+\[
+2^{k+1}<a\le b<2^{k+2},
+\qquad
+a+b\le N.
+\]
+By Lemma~\ref{r:5.4}, applied to $a$ and to $b$, we may write
+\[
+H_a=H_x\odot H_r,
+\qquad
+x+r=a,
+\]
+with $2^k\le x\le r\le2^{k+1}$, and
+\[
+H_b=H_y\odot H_s,
+\qquad
+s+y=b,
+\]
+with $2^k\le s\le y\le2^{k+1}$. The second decomposition is written in the order $H_y\odot H_s$, using commutativity. Since $2x\le a\le b\le2y$, we have $x\le y$.
+
+We first construct $u',v',A',B'$ such that
+\[
+2^k\le u'<r,
+\qquad
+v'\le2^{k+1},
+\qquad
+u'+v'=r+s,
+\]
+\[
+U(H_r,H_s;\ A',B'),
+\]
+and
+\[
+A'\preceq H_{u'},
+\qquad
+B'\preceq H_{v'}.
+\]
+There are two cases.
+
+If $r\le s$, then $2^k<r\le s<2^{k+1}$. Indeed $r\ge a/2>2^k$ and $s\le b/2<2^{k+1}$. Also $r+s\le a+b\le N$. Thus the induction hypothesis on the level $k$ applies to the pair $(r,s)$.
+
+If $s<r$, put
+\[
+u'=s,
+\qquad
+v'=r,
+\qquad
+A'=H_s,
+\qquad
+B'=H_r.
+\]
+Then
+\[
+2^k\le u'<r,
+\qquad
+v'\le2^{k+1},
+\qquad
+u'+v'=r+s.
+\]
+Moreover, by \ref{U1}, $U(H_r,H_s;\ H_s,H_r)$, and
+\[
+H_s\preceq H_s,
+\qquad
+H_r\preceq H_r
+\]
+by the assumed reflexivity on the elements $H_i$.
+
+In both cases we have obtained $u',v',A',B'$. Define
+\[
+u=x+u',
+\qquad
+v=y+v',
+\]
+and
+\[
+A=H_x\odot A',
+\qquad
+B=H_y\odot B'.
+\]
+Then $u+v=(x+\nobreak y)+(u'+\nobreak v')=(x+\nobreak y)+(r+\nobreak s)=a+b$. Since $u'<r$, $u=x+u'<x+r=a$. Also
+\[
+2^{k+1}\le u,
+\qquad
+v\le2^{k+2},
+\]
+because $u=x+u'\ge2^k+2^k$ and $v=y+v'\le2^{k+1}+2^{k+1}$.
+
+The exchange relation follows from \ref{U2}: since $x\le y$, $U(H_r,H_s;\ A',B')$ implies
+\[
+U(H_x\odot H_r,\ H_y\odot H_s;\ H_x\odot A',\ H_y\odot B'),
+\]
+which, using the decompositions of $H_a$ and $H_b$, is precisely $U(H_a,H_b;\ A,B)$. It remains to compare $A$ and $B$ with $H_u$ and $H_v$. For $A$,
+\[
+A=H_x\odot A'
+\preceq
+H_x\odot H_{u'}
+\]
+by compatibility of $\preceq$ with $\odot$, using $H_x\preceq H_x$ and $A'\preceq H_{u'}$. Since $x+u'<x+r=a<N$, and $x,u'\ge1$, $\mathrm{IH}_N$ gives $H_x\odot H_{u'}\preceq H_{x+u'}=H_u$. By transitivity, $A\preceq H_u$. Similarly,
+\[
+B=H_y\odot B'
+\preceq
+H_y\odot H_{v'}
+\preceq
+H_{y+v'}=H_v.
+\]
+Here $\mathrm{IH}_N$ applies because $y+v'=a+b-u<N$, as $u>0$ and $a+b\le N$; the indices are positive since $y\ge1$ and $v'=r+s-u'>s\ge1$.
+\end{proof}
+
+\begin{lemma}[Pairs in the same dyadic block]\label{r:8.3}
+
+Assume $\mathrm{IH}_N$. If
+\[
+2^k\le a\le b\le2^{k+1},
+\qquad
+a+b=N,
+\]
+then $H_a\odot H_b\preceq H_N$.
+
+\end{lemma}
+
+\begin{proof}
+
+We use strong induction on $a$, with $k$ and $N$ fixed. Assume the claim known for all pairs $(a',b')$ with $a'<a$,
+\[
+2^k\le a'\le b'\le2^{k+1},
+\qquad
+a'+b'=N.
+\]
+If
+\[
+a=2^k
+\qquad
+\text{or}
+\qquad
+b=2^{k+1},
+\]
+then we are in the canonical case by the last assertion of Lemma~\ref{r:5.5}: one of $a,b$ is $\tau(N)$, and therefore, by the recursive definition of $H_N$ and commutativity, $H_a\odot H_b=H_N$. Thus $H_a\odot H_b\preceq H_N$. Otherwise, $2^k<a\le b<2^{k+1}$. By Lemma~\ref{r:8.2} there exist $u,v,A,B$ such that
+\[
+2^k\le u<a,
+\qquad
+v\le2^{k+1},
+\qquad
+u+v=N,
+\]
+\[
+U(H_a,H_b;\ A,B),
+\]
+and
+\[
+A\preceq H_u,
+\qquad
+B\preceq H_v.
+\]
+From \ref{U3}, $H_a\odot H_b\preceq A\odot B$. By compatibility, $A\odot B\preceq H_u\odot H_v$. Since $u<a$ and $u+v=N$, the induction hypothesis on $a$ applies to $(u,v)$. Indeed, $2^k\le u\le v\le2^{k+1}$; the inequality $u\le v$ follows from $u<a\le b<v$, which follows from $u+v=a+b$ and $u<a$. Hence $H_u\odot H_v\preceq H_N$. By transitivity, $H_a\odot H_b\preceq H_N$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{r:8.1}]
+
+We argue by strong induction on $N=i+j$. For fixed $N$, assume
+\[
+\mathrm{IH}_N:
+\qquad
+H_i\odot H_j\preceq H_{i+j}
+\]
+for all $i,j\ge1$ with $i+j<N$.
+
+We shall use the following canonical case. If $a+b=N$ and
+\[
+a=\tau(N)
+\qquad
+\text{or}
+\qquad
+b=\tau(N),
+\]
+then, by the recursive definition of $H_N$ and commutativity, $H_a\odot H_b=H_N$. Hence $H_a\odot H_b\preceq H_N$ by $H_N\preceq H_N$.
+
+We prove by induction on $d$ the assertion
+\[
+(P_d):\qquad
+\text{for all }a,b\ge1\text{ with }a,b\le d\text{ and }a+b=N,
+\quad
+H_a\odot H_b\preceq H_N.
+\]
+The assertion $(P_0)$ is empty. Assume $(P_d)$ and prove $(P_{d+1})$. Let $a,b\ge1$ satisfy
+\[
+a,b\le d+1,
+\qquad
+a+b=N.
+\]
+By commutativity, it is enough to consider the case $a\le b$. Apply the trichotomy of Lemma~\ref{r:5.5} to $(a,b)$.
+
+\runin{First case: the canonical case.}
+If
+\[
+a=\tau(a+b)
+\qquad
+\text{or}
+\qquad
+b=\tau(a+b),
+\]
+then the canonical case just described gives $H_a\odot H_b\preceq H_N$.
+
+\runin{Second case: one dyadic block.}
+If there is $k$ such that $2^k<a\le b<2^{k+1}$, then in particular $2^k\le a\le b\le2^{k+1}$, and Lemma~\ref{r:8.3} gives $H_a\odot H_b\preceq H_N$.
+
+\runin{Third case: a power of two separates $a$ and $b$.}
+There is $k$ such that $a<2^k<b$. Necessarily $k\ge1$, so write $k=k'+1$. Then $a<2^{k'+1}<b$. Let
+\[
+\ell=\ell(b),
+\qquad
+r=r(b).
+\]
+Then
+\[
+1\le\ell\le r,
+\qquad
+\ell+r=b,
+\]
+and, by the recursion for $H$ and commutativity, $H_b=H_\ell\odot H_r$. Moreover $r\ge b/2>2^{k'}$. Thus, using the outer commutativity,
+\[
+H_a\odot H_b
+=
+(H_\ell\odot H_r)\odot H_a,
+\]
+with the displayed parenthesization.
+
+There are two subcases.
+
+\runin{Subcase $r\le a$.}
+Then $2^{k'}<r\le a<2^{k'+1}$. The first inequality follows from $2r\ge b>2^{k'+1}$. Since $\ell\ge1$, we have $r=b-\ell<b$, hence $r+a<a+b=N$; so Lemma~\ref{r:8.2}, at level $k'$, applies to the pair $(r,a)$. We obtain $u,v,A,B$ such that
+\[
+u<r,
+\qquad
+v\le2^{k'+1},
+\qquad
+u+v=r+a,
+\]
+\[
+U(H_r,H_a;\ A,B),
+\]
+and
+\[
+A\preceq H_u,
+\qquad
+B\preceq H_v.
+\]
+By \ref{U4}, applied with index $\ell$,
+\[
+(H_\ell\odot H_r)\odot H_a
+\preceq
+(H_\ell\odot A)\odot B.
+\]
+Furthermore,
+\[
+H_\ell\odot A
+\preceq
+H_\ell\odot H_u
+\preceq
+H_{\ell+u}.
+\]
+The first inequality uses compatibility; the second uses $\mathrm{IH}_N$, since $\ell+u<\ell+r=b<N$. Therefore
+\[
+(H_\ell\odot A)\odot B
+\preceq
+H_{\ell+u}\odot H_v.
+\]
+Finally, $(P_d)$ gives $H_{\ell+u}\odot H_v\preceq H_N$. Indeed, $(\ell+\nobreak u)+v=\ell+r+a=N$, and $\ell+u<\ell+r=b\le d+1$, so $\ell+u\le d$, while $v\le2^{k'+1}<b\le d+1$, so $v\le d$. All indices are positive. Transitivity gives $H_a\odot H_b\preceq H_N$.
+
+\runin{Subcase $a<r$.}
+Since $1\le a<r$, \ref{U1} gives $U(H_r,H_a;\ H_a,H_r)$. By \ref{U4}, with index $\ell$,
+\[
+(H_\ell\odot H_r)\odot H_a
+\preceq
+(H_\ell\odot H_a)\odot H_r.
+\]
+Since $\ell+a<N$, the induction hypothesis $\mathrm{IH}_N$ gives $H_\ell\odot H_a\preceq H_{\ell+a}$. By compatibility,
+\[
+(H_\ell\odot H_a)\odot H_r
+\preceq
+H_{\ell+a}\odot H_r.
+\]
+Finally, $(P_d)$ gives $H_{\ell+a}\odot H_r\preceq H_N$. Indeed, $(\ell+\nobreak a)+r=N$, and
+\[
+\ell+a<\ell+r=b\le d+1,
+\qquad
+r<b\le d+1,
+\]
+so both terms are $\le d$; they are positive because $\ell,a,r\ge1$. Transitivity again gives $H_a\odot H_b\preceq H_N$. This proves $(P_{d+1})$. Taking $d=N$ proves the assertion for all $i,j\ge1$ with $i+j=N$. The strong induction on $N$ proves the theorem.
+\end{proof}
+
+\section{Instantiation: the cut inequality}\label{s:9}
+
+We now apply Theorem~\ref{r:8.1} to profiles of shapes.
+
+Let $s$ be a function on shapes satisfying the three hypotheses:
+
+\begin{enumerate}
+\item for the leaf,
+\[
+s_\bullet(z)=
+\begin{cases}
+1,& z=0,\\
+0,& z>0;
+\end{cases}
+\]
+\item for a node, $s_{(A,B)}(0)=0$;
+\item the recurrence $s_{(A,B)}(z+\nobreak 1)=\operatorname{fus}(s_A,s_B)(z)$.
+\end{enumerate}
+
+Let
+\[
+\alpha=\{\text{profiles } \mathbb N\to\mathbb N\}.
+\]
+For profiles $f,g:\mathbb N\to\mathbb N$, define $(f\odot\nobreak  g)(0)=0$, and $(f\odot\nobreak  g)(z+\nobreak 1)=\operatorname{fus}(f,g)(z)$. By the recurrence, for all shapes $A,B$, $s_A\odot s_B=s_{(A,B)}$. The operation $\odot$ is commutative by commutativity of fusion, Lemma~\ref{r:2.4}.
+
+Put $H_n=s_{h_n}$. For $n\ge2$, using the recursive definition of $h_n$ and the recurrence for $s$,
+\[
+H_n
+=
+s_{h_n}
+=
+s_{(h_{\tau(n)},h_{n-\tau(n)})}
+=
+s_{h_{\tau(n)}}\odot s_{h_{n-\tau(n)}}
+=
+H_{\tau(n)}\odot H_{n-\tau(n)}.
+\]
+Let $\preceq$ be pointwise order on profiles:
+\[
+f\preceq g
+\quad\Longleftrightarrow\quad
+\forall z,\ f(z)\le g(z).
+\]
+It is transitive and reflexive on the $H_i$. It is compatible with $\odot$: if
+\[
+f\preceq F,
+\qquad
+g\preceq G,
+\]
+then $f\odot g\preceq F\odot G$. At $0$ both sides are $0$, and at $z+1$ this is the monotonicity
+\[
+\operatorname{fus}(f,g)(z)\le \operatorname{fus}(F,G)(z)
+\]
+from Lemma~\ref{r:2.4}.
+
+Define a relation $U$ on profiles by declaring that $U(f,g;\ F,G)$ holds if there exist shapes $a,b,A,B$ such that $R_s(a,b;\ A,B)$, and
+\[
+f=s_a,
+\qquad
+g=s_b,
+\qquad
+F=s_A,
+\qquad
+G=s_B.
+\]
+We verify the four abstract hypotheses.
+
+\textbf{\ref{U1}.} If $1\le x\le y$, Proposition~\ref{r:7.2}(1) gives $R_s(h_y,h_x;\ h_x,h_y)$. Thus $U(H_y,H_x;\ H_x,H_y)$.
+
+\textbf{\ref{U2}.} Suppose $U(f,g;\ F,G)$. Choose shapes $a,b,A,B$ such that $R_s(a,b;\ A,B)$, and
+\[
+f=s_a,
+\quad
+g=s_b,
+\quad
+F=s_A,
+\quad
+G=s_B.
+\]
+If $1\le x\le y$, Proposition~\ref{r:7.2}(2) gives $R_s((h_x,a),(h_y,b);\ (h_x,A),(h_y,B))$. Since the profile of a node is obtained by $\odot$,
+\[
+s_{(h_x,a)}=H_x\odot f,
+\qquad
+s_{(h_y,b)}=H_y\odot g,
+\]
+and similarly for $A,B$. Hence
+\[
+U(H_x\odot f,\ H_y\odot g;\ H_x\odot F,\ H_y\odot G).
+\]
+\textbf{\ref{U3}.} If $U(f,g;\ F,G)$ is represented by $R_s(a,b;\ A,B)$, then Proposition~\ref{r:7.2}(3) gives
+\[
+s_{(a,b)}(z)\le s_{(A,B)}(z)
+\qquad
+\forall z.
+\]
+Equivalently, $f\odot g\preceq F\odot G$.
+
+\textbf{\ref{U4}.} If $U(f,g;\ F,G)$ is represented by $R_s(a,b;\ A,B)$, then for every $i\ge1$, Proposition~\ref{r:7.2}(4), applied to $C=h_i$, gives
+\[
+s_{((h_i,a),b)}(z)
+\le
+s_{((h_i,A),B)}(z)
+\qquad
+\forall z.
+\]
+In terms of $\odot$,
+\[
+(H_i\odot f)\odot g
+\preceq
+(H_i\odot F)\odot G.
+\]
+Thus all hypotheses of Theorem~\ref{r:8.1} are satisfied. We obtain
+\[
+H_i\odot H_j\preceq H_{i+j}
+\qquad
+\forall i,j\ge1.
+\]
+Since $s_A\odot s_B=s_{(A,B)}$, this says
+\[
+s_{(h_i,h_j)}(z)\le s_{h_{i+j}}(z)
+\qquad
+\forall i,j\ge1,\ \forall z.
+\]
+Taking $j=n-i$, with $1\le i<n$, gives the cut inequality.
+
+\begin{theorem}[Cut inequality]\label{r:9.1}
+
+For every function $s$ on shapes satisfying the leaf condition, the node-zero condition and the recurrence,
+\[
+\forall n,i,z,\qquad
+1\le i<n
+\Longrightarrow
+s_{(h_i,h_{n-i})}(z)\le s_{h_n}(z).
+\]
+
+\end{theorem}
+
+\begin{proof}
+
+The argument above proves the stronger statement
+\[
+s_{(h_i,h_j)}(z)\le s_{h_{i+j}}(z)
+\qquad
+\forall i,j\ge1,\ \forall z.
+\]
+Putting $j=n-i$ gives the stated form, since $1\le i<n$ implies $j\ge1$ and $i+j=n$.
+\end{proof}
+
+\section{Reduction and conclusion}\label{s:10}
+
+\begin{theorem}[Reduction from the cut inequality to the conjecture]\label{r:10.1}
+
+Let $s$ be a function on shapes satisfying:
+
+\begin{enumerate}
+\item for the leaf,
+\[
+s_\bullet(z)=
+\begin{cases}
+1,& z=0,\\
+0,& z>0;
+\end{cases}
+\]
+\item for a node, $s_{(A,B)}(0)=0$;
+\item the recurrence $s_{(A,B)}(z+\nobreak 1)=\operatorname{fus}(s_A,s_B)(z)$;
+\item the cut inequality $s_{(h_i,h_{n-i})}(z)\le s_{h_n}(z)$ for all $n,i,z$ with $1\le i<n$.
+\end{enumerate}
+
+Then, for every shape $T$ with $|T|=n$,
+\[
+s_T(z)\le s_{h_n}(z)
+\qquad
+\forall z.
+\]
+
+\end{theorem}
+
+\begin{proof}
+
+We argue by induction on the shape $T$.
+
+If $T=\bullet$, then $|T|=1$ and $h_1=\bullet$, so $s_T(z)=s_{h_1}(z)$ for all $z$.
+
+Now let $T=(A,B)$ and put
+\[
+i=|A|,
+\qquad
+j=|B|.
+\]
+Then $|T|=i+j$. Every shape has at least one leaf, so
+\[
+i\ge1,
+\qquad
+j\ge1.
+\]
+By the induction hypothesis,
+\[
+s_A(x)\le s_{h_i}(x)
+\qquad
+\forall x,
+\]
+and
+\[
+s_B(x)\le s_{h_j}(x)
+\qquad
+\forall x.
+\]
+Fix $z\ge0$. If $z=0$, then $s_{(A,B)}(0)=0\le s_{h_{i+j}}(0)$. If $z=z'+1$, the recurrence and monotonicity of fusion give
+\[
+\begin{aligned}
+s_{(A,B)}(z'+1)
+&=
+\operatorname{fus}(s_A,s_B)(z')
+\\
+&\le
+\operatorname{fus}(s_{h_i},s_{h_j})(z')
+\\
+&=
+s_{(h_i,h_j)}(z'+1).
+\end{aligned}
+\]
+Since $j=i+j-i$, the cut inequality applied to $n=i+j$ and the cut $i$ gives
+\[
+s_{(h_i,h_j)}(z'+1)
+\le
+s_{h_{i+j}}(z'+1).
+\]
+Thus $s_{(A,B)}(z'+\nobreak 1)\le s_{h_{i+j}}(z'+\nobreak 1)$. In both cases, $s_T(z)\le s_{h_{|T|}}(z)$. If $|T|=n$, this is the desired inequality.
+\end{proof}
+
+\begin{theorem}[Conjecture~14(ii)]\label{r:10.2}
+
+For every $n\ge1$, every shape $T$ with $n$ leaves and every $z\ge0$, $s_T(z)\le s_{h_n}(z)$, where $s_T(z)$ is the number of tie-permitting labeled histories of $T$ with exactly $z$ events.
+
+\end{theorem}
+
+\begin{proof}
+
+For the history profile, the leaf condition and the node-zero condition hold by Definition~\ref{r:1.2}, and the recurrence is Proposition~\ref{r:2.3}. Theorem~\ref{r:9.1} gives the cut inequality. Theorem~\ref{r:10.1} then gives $s_T(z)\le s_{h_{|T|}}(z)$ for every shape $T$ and every $z$. If $|T|=n$, this is the claimed statement. The formal verification of these ingredients, including the recurrence, is described in Section~\ref{s:11}.
+\end{proof}
+
+\begin{corollary}[Conjecture~14(i)]\label{r:10.3}
+
+For every $n\ge1$ and every shape $T$ with $n$ leaves, $\sum_{z\ge0}s_T(z)\le\sum_{z\ge0}s_{h_n}(z)$, and equality holds only if $T$ is obtained from $h_n$ by exchanging the children of some internal nodes.
+
+\end{corollary}
+
+\begin{proof}
+
+A shape with $n$ leaves has $n-1$ internal nodes, so $s_T(z)=0$ for $z>n-1$ and both sums are finite. The inequality follows by summing Theorem~\ref{r:10.2} over $z$. If equality holds, then $s_T(z)=s_{h_n}(z)$ for every $z$, since each term on the left is at most the corresponding term on the right. In particular $s_T(n-\nobreak 1)=s_{h_n}(n-\nobreak 1)$. A surjective history with $n-1$ events of a shape with $n-1$ internal nodes is a bijection, that is, a labeled history without simultaneous events. By the theorem of Harding and of Hammersley and Grimmett in the form of~\cite[Theorem~7]{DR26}, which includes uniqueness, $h_n$ is, up to exchanging children, the only shape with $n$ leaves that attains the maximal number of such histories. Hence $T$ is $h_n$ up to exchanging children.
+\end{proof}
+
+This corollary is not part of our Lean development; the same deduction is formalized in~\cite{DM25} as \texttt{simultaneousBifurcatingMaxEventConjecture\_\allowbreak{}imp\_\allowbreak{}total}. A proof of part~(i) by a different route is also announced in~\cite{He26}.
+
+\section{Formal verification}\label{s:11}
+
+The proof has been formalized in Lean~4, version 4.36.0, using Mathlib at commit \texttt{fc4f59e5\allowbreak{}77feb1a4\allowbreak{}956671bc\allowbreak{}04ac18aa\allowbreak{}af8cd842}~\cite{Lean4},~\cite{Mathlib}. The file \texttt{Prova\_\allowbreak{}completa.lean} has 3899 lines and contains the definitions \texttt{Forma}, \texttt{Forma.foglie}, \texttt{Forma.\allowbreak{}interni}, \texttt{Forma.storie}, \texttt{taglio}, \texttt{harding}, identical to those of the Lean file in which the conjecture was stated, with \texttt{sorry}, before the proof was sought; the auxiliary definitions \texttt{fusione} and \texttt{coperture}; the cut inequality \texttt{dr14\_\allowbreak{}tagli\_\allowbreak{}v}; the reduction \texttt{dr14\_\allowbreak{}riduzione\_\allowbreak{}stanze}; the theorem \texttt{dr14\_\allowbreak{}ii\_\allowbreak{}dalla\_\allowbreak{}ricorrenza}; the recurrence \texttt{storie\_\allowbreak{}nodo\_\allowbreak{}succ}, proved through \texttt{Ricorrenza.\allowbreak{}storie\_\allowbreak{}nodo\_\allowbreak{}succ\_\allowbreak{}cop}; and the final theorem \texttt{dr14\_\allowbreak{}ii}. The file compiles without errors, once Mathlib is built, in about 20 seconds on a desktop computer. Separate files are also provided: \texttt{Prova\_\allowbreak{}nucleo.lean} for the definitions and the cut inequality \texttt{dr14\_\allowbreak{}tagli}, \texttt{Prova\_\allowbreak{}riduzione.lean} for the reduction \texttt{dr14\_\allowbreak{}riduzione}, and \texttt{Prova\_\allowbreak{}ricorrenza.lean} for the recurrence alone. The SHA-256 checksum of \texttt{Prova\_\allowbreak{}completa.lean} is \texttt{85e7348c\allowbreak{}d7dd4cb8\allowbreak{}3b2d2269\allowbreak{}ddedb245\allowbreak{}0d2bd61e\allowbreak{}22a42d1a\allowbreak{}7e5a6e69\allowbreak{}ac922e12}. Compilation produces 12 warnings: six uses of the deprecated lemma name \texttt{if\_\allowbreak{}neg}, four tactics that are never executed or find no goals left, one unused \texttt{simp} argument and one \texttt{Try this} suggestion. None of them affects the result.
+
+The definitions on which the statement depends are reproduced here exactly as in the file, without their documentation comments and namespace lines (\texttt{foglie}, \texttt{interni} and \texttt{storie} are in the namespace \texttt{Forma}):
+
+\par\vspace{0.7\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+inductive Forma : Type
+  | foglia : Forma
+  | nodo : Forma (*@\ensuremath{\to}@*) Forma (*@\ensuremath{\to}@*) Forma
+  deriving DecidableEq
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.45\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def foglie : Forma (*@\ensuremath{\to}@*) (*@\ensuremath{\mathbb{N}}@*)
+  | foglia => 1
+  | nodo a b => foglie a + foglie b
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.45\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def interni : Forma (*@\ensuremath{\to}@*) Finset (List Bool)
+  | foglia => (*@\ensuremath{\emptyset}@*)
+  | nodo a b =>
+      insert [] ((interni a).map (*@\ensuremath{\langle}@*)List.cons false, List.cons_injective(*@\ensuremath{\rangle}@*) (*@\ensuremath{\cup}@*)
+        (interni b).map (*@\ensuremath{\langle}@*)List.cons true, List.cons_injective(*@\ensuremath{\rangle}@*))
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.45\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def storie (T : Forma) (z : (*@\ensuremath{\mathbb{N}}@*)) : (*@\ensuremath{\mathbb{N}}@*) :=
+  Fintype.card {f : {p // p (*@\ensuremath{\in}@*) T.interni} (*@\ensuremath{\to}@*) Fin z //
+    Function.Surjective f (*@\ensuremath{\wedge}@*) (*@\ensuremath{\forall}@*) p q : {p // p (*@\ensuremath{\in}@*) T.interni}, p.1 <+: q.1 (*@\ensuremath{\to}@*) p (*@\ensuremath{\ne}@*) q (*@\ensuremath{\to}@*) f p < f q}
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.45\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def taglio (n : (*@\ensuremath{\mathbb{N}}@*)) : (*@\ensuremath{\mathbb{N}}@*) := if n < 4 then 1 else 2 ^ (Nat.log 2 ((n - 1) / 3) + 1)
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.45\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+def harding (n : (*@\ensuremath{\mathbb{N}}@*)) : Forma :=
+  if _h : n (*@\ensuremath{\le}@*) 1 then foglia
+  else nodo (harding (taglio n)) (harding (n - taglio n))
+termination_by n
+decreasing_by
+  (*@\ensuremath{\cdot}@*) exact taglio_lt (by omega)
+  (*@\ensuremath{\cdot}@*) have := taglio_pos n
+    omega
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.7\baselineskip}
+
+Here \texttt{foglia} is the leaf $\bullet$, \texttt{nodo a b} is the shape $(a,b)$, \texttt{foglie} is the number of leaves, \texttt{taglio} is $\tau$ and \texttt{harding n} is $h_n$. An internal node is encoded by the word of left/right choices (\texttt{false}/\texttt{true}) on the path from the root to it; \texttt{interni T} is the finite set of these words, and a node is an ancestor of another exactly when its word is a prefix of the other's (\texttt{<+:}). Thus \texttt{storie T z} counts the maps from the internal nodes to \texttt{Fin z}, that is, to $\{0,\dots,z-\nobreak 1\}$, that are surjective and strictly increasing from each node to its proper descendants: this is the number $s_T(z)$ of Definition~\ref{r:1.2}.
+
+The final theorem is:
+
+\par\vspace{0.7\baselineskip}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+theorem dr14_ii :
+    (*@\ensuremath{\forall}@*) (n : (*@\ensuremath{\mathbb{N}}@*)) (T : Forma), T.foglie = n (*@\ensuremath{\to}@*) (*@\ensuremath{\forall}@*) z : (*@\ensuremath{\mathbb{N}}@*), T.storie z (*@\ensuremath{\le}@*) (harding n).storie z :=
+  dr14_ii_dalla_ricorrenza storie_nodo_succ
+\end{lstlisting}
+\end{minipage}
+\par\vspace{0.7\baselineskip}
+
+The command \texttt{\#print axioms dr14\_\allowbreak{}ii} reports only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+
+The recurrence is proved in Lean as follows. The root of a binary node is an ancestor of every other internal node, so in a surjective history with $z+1$ events it takes event $0$ alone. The internal nodes of $(A,B)$ are put in bijection with \texttt{Option (I\_\allowbreak{}A \ensuremath{\oplus} I\_\allowbreak{}B)}: the root is the \texttt{none} case and the other nodes lie in the left or right subtree. The remaining events split into the images of the two restrictions, and these two images cover $\{1,\dots,z\}$; each restriction is renumbered increasingly by the order isomorphism between \texttt{Fin |S|} and the image subset $S$. Counting by the pair of images gives the sum over covering pairs, and Lemma~\ref{r:2.2} identifies this sum with the fusion formula.
+
+Table~\ref{tab:lean} lists the Lean names of the statements of this paper.
+
+\begin{table}[htbp]
+\caption{Statements of this paper and the corresponding Lean names.}
+\label{tab:lean}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.41\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.1cm}@{}}
+\toprule
+Statement & Lean names & Files\\
+\midrule
+Shapes and leaves & \texttt{Forma}, \texttt{Forma.foglie} & C, N\\
+Histories & \texttt{Forma.storie} & C, N\\
+Leaf and node-zero values & \texttt{storie\_foglia}, \texttt{storie\_nodo\_zero} & C, N\\
+Cut and Harding tree & \texttt{taglio}, \texttt{harding} & C, N\\
+Basic properties of the cut and Harding leaves & \texttt{taglio\_pos}, \texttt{taglio\_lt}, \texttt{foglie\_harding} & C, N\\
+Fusion & \texttt{fusione} & C, N\\
+Covering pairs & \texttt{coperture}, \texttt{prec\_26f176b8}, \texttt{prec\_79dc12f4} & C, N\\
+Recurrence for histories & \texttt{storie\_nodo\_succ}, \texttt{Ricorrenza.storie\_nodo\_succ\_cop} & C, Rec\\
+Monotonicity and commutativity of fusion & \texttt{fusione\_mono}, \texttt{prec\_121d2f20} & C, N\\
+Binomial transform of fusion & \texttt{prec\_a483edb8}, \texttt{prec\_488a2274} & C, N\\
+Extraction from $Q$ & \texttt{p3\_lemma\_4835890f} & C, N\\
+Closure properties of $Q$ & \texttt{p3\_lemma\_4a036f2a} & C, N\\
+Characterization of the cut & \texttt{p3\_lemma\_5a7cda06}, \texttt{p3\_lemma\_a15f971f}, \texttt{p3\_lemma\_a87cb162} & C, N\\
+Stability or doubling of the cut & \texttt{p3\_lemma\_92267a0a}, \texttt{p3\_lemma\_edef0d9d} & C, N\\
+Monotonicity of $\ell$ and $r$ & \texttt{p3\_lemma\_553a2be8} & C, N\\
+Dyadic decomposition & \texttt{p3\_lemma\_cb78914f} & C, N\\
+Trichotomy of pairs & \texttt{p3\_lemma\_90c67e91} & C, N\\
+Totally monotone Harding lemma & \texttt{p3\_lemma\_fb8810f8} & C, N\\
+Product and integration lemmas for $R$ & \texttt{p3\_lemma\_0e36e440}, \texttt{p3\_lemma\_33696123} & C, N\\
+Properties of the exchange relation $R$ & \texttt{p3\_lemma\_b5cb1bfb} & C, N\\
+Properties of $R_s$ & \texttt{p3\_lemma\_367e42d5} & C, N\\
+Abstract induction and dyadic exchange & \texttt{p3\_lemma\_95f85b01}, \texttt{p3\_lemma\_c26f6942} & C, N\\
+Instantiation to profiles & \texttt{p3\_lemma\_6f3891fc} & C, N\\
+Cut inequality & \texttt{dr14\_tagli}, \texttt{dr14\_tagli\_v} & N, C\\
+Reduction & \texttt{dr14\_riduzione}, \texttt{dr14\_riduzione\_stanze} & Red, C\\
+Final theorem & \texttt{dr14\_ii} & C\\
+\bottomrule
+\end{tabularx}
+\par\vspace{4pt}{\footnotesize Files: C~=~\texttt{Prova\_completa.lean}, N~=~\texttt{Prova\_nucleo.lean}, Rec~=~\texttt{Prova\_ricorrenza.lean}, Red~=~\texttt{Prova\_riduzione.lean}.\par}
+\end{table}
+
+Names of the form \texttt{p3\_\allowbreak{}lemma\_\allowbreak{}xxxxxxxx} are abbreviated to their first eight hexadecimal digits; each prefix identifies a unique theorem in \texttt{Prova\_\allowbreak{}completa.lean} and a unique theorem in \texttt{Prova\_\allowbreak{}nucleo.lean}.
+
+Several numerical checks with exact integer arithmetic were also performed. They include the characterization of $\tau$ up to $n\le10^6$, monotonicity of $\ell,r$ for $n<10^6$, Corollary~\ref{r:5.2} for $4\le n<10^6$, trichotomy for $1\le a\le b<600$, and the dyadic decomposition for $k\le16$. Further checks covered the identity $O_T=\beta s_T$ on cuts with $n<16$, the Harding lemma for $1\le a\le b\le22$, the algebraic identities of Sections~\ref{s:5} and \ref{s:6} on random integer functions, and the cut inequality for $n\le45$. In a separate program on 20 December 2026, the cut inequality was checked up to $n=250$.
+
+The definitions were also compared with the values published in~\cite{DR26}. Lean itself evaluates \texttt{(harding n).\allowbreak{}storie z} for $n\le8$ (file \texttt{Valori\_\allowbreak{}tabella3.lean}, command \texttt{\#eval}; see Table~\ref{tab:values}), and the results coincide with Table~3 of~\cite{DR26}. A separate Python computation from Definition~\ref{r:1.2}, by brute force for $n\le7$ and by Proposition~\ref{r:2.3} for $n\le12$, gives the maximum of $s_T(z)$ over all shapes with $n$ leaves: for $2\le n\le12$ and $\lceil\log_2 n\rceil\le z\le n-1$ all 44 values coincide with Table~3 of~\cite{DR26}, and all are attained by $h_n$.
+
+\begin{table}[htbp]
+\caption{The values $s_{h_n}(z)$ for $1\le n\le 8$, as evaluated by Lean from the definitions of Section~\ref{s:11} (file \texttt{Valori\_tabella3.lean}). Blank entries correspond to $z>n-1$, where $s_{h_n}(z)=0$. The non-zero entries are exactly those with $\lceil\log_2 n\rceil\le z\le n-1$; for $2\le n\le 8$ they coincide with Table~3 of~\cite{DR26}.}
+\label{tab:values}
+\centering
+\begin{tabular}{@{}c*{8}{r}@{}}
+\toprule
+& \multicolumn{8}{c}{$z$}\\
+\cmidrule(l){2-9}
+$n$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+1 & 1 &  &  &  &  &  &  & \\
+2 & 0 & 1 &  &  &  &  &  & \\
+3 & 0 & 0 & 1 &  &  &  &  & \\
+4 & 0 & 0 & 1 & 2 &  &  &  & \\
+5 & 0 & 0 & 0 & 2 & 3 &  &  & \\
+6 & 0 & 0 & 0 & 2 & 9 & 8 &  & \\
+7 & 0 & 0 & 0 & 1 & 12 & 30 & 20 & \\
+8 & 0 & 0 & 0 & 1 & 22 & 102 & 160 & 80\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To reproduce the formal verification, compile \texttt{Prova\_\allowbreak{}completa.lean}, for example with \texttt{lake env lean Prova\_\allowbreak{}completa.lean}, inside a Lean project using Lean~4.36.0 and Mathlib commit \texttt{fc4f59e5\allowbreak{}77feb1a4\allowbreak{}956671bc\allowbreak{}04ac18aa\allowbreak{}af8cd842}.
+
+\section*{Declaration on the use of generative AI}
+
+The formal proofs of the cut inequality and of the reduction were found by an automated multi-agent system built by the author, in which language-model agents propose Lean lemmas and proofs and a lemma is accepted only after the Lean compiler has checked it. Most agents used the OpenAI model gpt-6-luna at reasoning effort ``max''; during one 30-minute phase, five agents used gpt-6.3-astra at reasoning effort ``xhigh''. The accepted proof of the cut inequality (21 December 2026) rests on 20 lemmas, 13 written by gpt-6.3-astra agents and 7 by gpt-6-luna agents; the reduction was obtained in an earlier run (20 December 2026). The formal proof of the recurrence was written by Claude Opus 5.5 (Anthropic), working through Claude Code, on 21 December 2026. Every formal proof reported here was checked by the Lean kernel.
+
+The human-readable proof was drafted in Italian with GPT-5.5 (OpenAI) from the Lean proof, checked step by step by Claude against the statements and proofs of the corresponding Lean lemmas, and reviewed independently by GPT-5.5. This English version was drafted with GPT-5.5 from the Italian one, checked by Claude, and compared line by line with the Italian text by GPT-5.5. Claude was also used to search the literature and to check the references against their Crossref and arXiv records. No human mathematician has yet checked the human-readable proof. The author takes full responsibility for the content of the paper.
+
+\section*{Code and data availability}
+
+The Lean files, with the \texttt{lean-toolchain}, \texttt{lakefile.toml} and \texttt{lake-manifest.json} used, and the scripts of the numerical checks described in Section~\ref{s:11} (except the separate check up to $n=250$) are available at \url{https://github.com/riccaran/harding-trees-lean}.
+
+\begin{thebibliography}{Mathlib}
+
+\bibitem[DM25]{DM25}
+Google DeepMind, \emph{formal-papers-2025: standalone Lean~4 formalizations of mathematical and computer science works from 2025},
+\url{https://github.com/google-deepmind/formal-papers-2025}, directory \texttt{arxiv/2511.16799} (accessed 22~December 2026).
+
+\bibitem[DR26]{DR26}
+E.~H. Dickey and N.~A. Rosenberg, \emph{Labeled histories and maximally probable labeled topologies with multifurcation},
+Discrete Appl. Math. \textbf{391} (2026), 192--203,
+\href{https://doi.org/10.1016/j.dam.2026.04.032}{doi:10.1016/j.dam.2026.04.032},
+\href{https://arxiv.org/abs/2511.16799}{arXiv:2511.16799}.
+
+\bibitem[DR26b]{DR26b}
+E.~H. Dickey and N.~A. Rosenberg, \emph{Maximally probable tree topologies with r-furcation}, preprint, 2026,
+\href{https://arxiv.org/abs/2602.07426}{arXiv:2602.07426}.
+
+\bibitem[Har71]{Har71}
+E.~F. Harding, \emph{The probabilities of rooted tree-shapes generated by random bifurcation},
+Adv. in Appl. Probab. \textbf{3} (1971), 44--77,
+\href{https://doi.org/10.2307/1426329}{doi:10.2307/1426329}.
+
+\bibitem[He26]{He26}
+Z.~He, \emph{Unique maximizers for tie-permitting histories of full trees}, version 1.0, Zenodo, December~4, 2026,
+\href{https://doi.org/10.5281/zenodo.24803067}{doi:10.5281/zenodo.24803067} (record removed from the repository on December~18, 2026; summary read in OpenAlex on December~22, 2026).
+
+\bibitem[HG74]{HG74}
+J.~M. Hammersley and G.~R. Grimmett, \emph{Maximal solutions of the generalized subadditive inequality},
+Stochastic Geometry (E.~F. Harding and D.~G. Kendall, eds.), Wiley, London, 1974, pp.~270--285.
+
+\bibitem[Lean4]{Lean4}
+L.~de Moura and S.~Ullrich, \emph{The Lean~4 theorem prover and programming language},
+Automated Deduction -- CADE~28, Lecture Notes in Comput. Sci., vol. 12699, Springer, 2021, pp.~625--635,
+\href{https://doi.org/10.1007/978-3-030-79876-5_37}{doi:10.1007/978-3-030-79876-5\_37}.
+
+\bibitem[Mathlib]{Mathlib}
+The mathlib Community, \emph{The Lean mathematical library},
+Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP~2020), ACM, 2020, pp.~367--381,
+\href{https://doi.org/10.1145/3372885.3373824}{doi:10.1145/3372885.3373824}.
+
+\end{thebibliography}
+
+\end{document}

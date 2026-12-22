@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "Harding trees maximize tie-permitting labeled histories: a formally verified proof of a conjecture of Dickey and Rosenberg"
+authors:
+  - family-names: Carangelo
+    given-names: Riccardo
+version: 1.0.0
+license: Apache-2.0
+repository-code: "https://github.com/riccaran/harding-trees-lean"
+keywords:
+  - labeled histories
+  - Harding tree
+  - rooted binary trees
+  - Lean 4
+  - formal verification

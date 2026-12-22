@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# The Lean files are kept byte for byte, so that they match lean/SHA256SUMS.
+*.lean -text
+*.pdf binary

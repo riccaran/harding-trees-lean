@@ -1,0 +1,57 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean:
+    name: Lean proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the Lean files with SHA256SUMS
+        working-directory: lean
+        run: sha256sum --check SHA256SUMS
+      # Builds Prova_completa.lean and Check.lean. Check.lean compiles only if dr14_ii has the
+      # expected statement and uses only the three standard axioms. leanchecker then replays the
+      # compiled proof through the Lean kernel.
+      - uses: leanprover/lean-action@v1
+        env:
+          LEAN_NUM_THREADS: "1"
+        with:
+          lake-package-directory: lean
+          auto-config: "false"
+          build: "true"
+          use-mathlib-cache: "true"
+          leanchecker: "true"
+          leanchecker-args: "Prova_completa"
+
+  numerical:
+    name: Numerical checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: numerical_checks
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Properties of the Harding cut and cut inequality
+        run: |
+          python controlli.py | tee out.txt
+          test "$(grep -c '^OK' out.txt)" -eq 6
+      - name: Algebraic identities
+        run: |
+          python controlli_identita.py | tee out.txt
+          test "$(grep -c '^OK' out.txt)" -eq 6
+      - name: Table 3 of Dickey and Rosenberg
+        run: python confronto_tabella3.py

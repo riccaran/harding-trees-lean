@@ -1,0 +1,36 @@
+{
+  "title": "Harding trees maximize tie-permitting labeled histories: a formally verified proof of a conjecture of Dickey and Rosenberg",
+  "upload_type": "software",
+  "description": "<p>Lean 4 formalization, numerical checks and accompanying paper for a proof of Conjecture 14(ii) of E. H. Dickey and N. A. Rosenberg (Discrete Applied Mathematics 391 (2026) 192–203): for every number n of leaves and every number z of events, the Harding tree has the largest number of tie-permitting labeled histories with exactly z events among all rooted binary tree shapes with n leaves.</p><p><strong>Content.</strong> The complete proof (<code>lean/Prova_completa.lean</code>, final theorem <code>dr14_ii</code>; Lean 4.36.0, Mathlib v4.36.0), with no <code>sorry</code> and only the three standard axioms; Python scripts for exact integer checks, including a comparison with the values published by Dickey and Rosenberg; the paper (PDF and LaTeX source). Instructions are in <code>README.md</code>.</p><p><strong>Use of generative AI.</strong> The formal proofs were found by AI systems: an automated multi-agent system built by the author, whose agents are OpenAI language models (gpt-6-luna and gpt-6.3-astra), and Claude Opus 5.5 (Anthropic) for one part. Every formal proof was checked by the Lean kernel. The paper was drafted and checked with AI tools (GPT-5.5 and Claude). The author takes full responsibility for the content.</p><p><strong>Status.</strong> Not peer reviewed; no independent human mathematician has checked the paper yet.</p>",
+  "creators": [
+    {
+      "name": "Carangelo, Riccardo"
+    }
+  ],
+  "access_right": "open",
+  "license": "apache-2.0",
+  "version": "1.0.0",
+  "language": "eng",
+  "keywords": [
+    "labeled histories",
+    "Harding tree",
+    "rooted binary trees",
+    "phylogenetics",
+    "Lean 4",
+    "Mathlib",
+    "formal verification"
+  ],
+  "notes": "The code is released under the Apache License 2.0; the paper in the folder paper/ is released under CC BY 4.0.",
+  "related_identifiers": [
+    {
+      "identifier": "10.1016/j.dam.2026.04.032",
+      "relation": "references",
+      "resource_type": "publication-article"
+    },
+    {
+      "identifier": "arXiv:2511.16799",
+      "relation": "references",
+      "resource_type": "publication-preprint"
+    }
+  ]
+}
