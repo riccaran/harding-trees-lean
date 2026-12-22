@@ -29,9 +29,10 @@ the root towards the leaves. Two nodes may share a time if neither is an ancesto
 $`V(T)`$ be the set of internal nodes of $`T`$. The number of these histories is
 
 ```math
-s_T(z)=\Bigl\lvert\bigl\{\,f:V(T)\to\{0,\dots,z-1\}\ \text{surjective}
-\ :\ f(p) \lt f(q)\ \text{if } p \text{ is a proper ancestor of } q\,\bigr\}\Bigr\rvert .
+s_T(z)=\bigl\lvert\{\,f:V(T)\to\{0,\dots,z-1\}\ :\ f \text{ surjective and increasing}\,\}\bigr\rvert ,
 ```
+
+where *increasing* means that $`f(p) \lt f(q)`$ whenever $`p`$ is a proper ancestor of $`q`$.
 
 In biology, these are the possible orders of the divergence events of an evolutionary tree when
 simultaneous events are allowed.
@@ -65,7 +66,8 @@ In Lean ([`lean/Prova_completa.lean`](lean/Prova_completa.lean)):
 
 ```lean
 theorem dr14_ii :
-    ∀ (n : ℕ) (T : Forma), T.foglie = n → ∀ z : ℕ, T.storie z ≤ (harding n).storie z
+    ∀ (n : ℕ) (T : Forma), T.foglie = n →
+      ∀ z : ℕ, T.storie z ≤ (harding n).storie z
 ```
 
 `Forma` is a shape, `foglie` its number of leaves, `storie z` its number of histories with `z` events.
@@ -251,8 +253,8 @@ Install Lean with [elan](https://github.com/leanprover/elan), then:
 
 ```sh
 cd lean
-lake exe cache get   # downloads Mathlib and its compiled files (several GB)
-lake build           # compiles the proof and checks its statement and axioms
+lake exe cache get   # downloads compiled Mathlib (several GB)
+lake build           # checks proof, statement and axioms
 ```
 
 The build must end without errors. `Check.lean` compiles only if `dr14_ii` has exactly the statement
